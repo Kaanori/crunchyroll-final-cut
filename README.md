@@ -75,6 +75,8 @@ The right season and episode are found through the broadcast date and the schedu
 on [AniList](https://anilist.co). Times are only used if they fit the video: they
 are compared with Crunchyroll's own times where possible, and shifted if that
 release was cut differently.
+The databases often count the scene before the opening as part of it, so choosing one
+may skip that scene as well.
 **More sections.** The databases also know studio logos, title cards, transitions
 around ad breaks, filler scenes, and openings or endings with story underneath.
 Each can be switched on in the menu; only studio logos are on by default. Apart

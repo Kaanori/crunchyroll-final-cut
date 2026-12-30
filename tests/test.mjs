@@ -61,13 +61,25 @@ test('episode is found by broadcast date, across seasons', () => {
 });
 // Real answer for episode 5; Crunchyroll says 41-131 and 1332-1422
 const five = X.fromAniSkip({ results: [{ interval: { startTime: 42.186, endTime: 132.143 }, skipType: 'op', episodeLength: 1604.71 }, { interval: { startTime: 1333.375, endTime: 1422.125 }, skipType: 'ed', episodeLength: 1603.94 }, { interval: { startTime: 1, endTime: 30 }, skipType: 'mixed-op' }] });
+const cr = (intro, credits) => ({ ...(intro && { intro: { start: intro[0], end: intro[1] } }), ...(credits && { credits: { start: credits[0], end: credits[1] } }) });
 test('times are fitted to this release', () => {
-  assert.equal(X.fit(five, { intro: { start: 41 } }, 1431), 0, 'rounding only');
-  assert.ok(Math.abs(X.fit(five, { intro: { start: 36 } }, 1431) + 6.186) < 0.01, 'cut differently');
-  assert.equal(X.fit(five, { intro: { start: 41 }, credits: { start: 1300 } }, 1431), null);
+  const s = (x) => x && Object.fromEntries(Object.entries(x.times).map(([k, v]) => [k, Math.round(v.start)]));
+  assert.deepEqual(s(X.fit(five, cr([41, 131], [1332, 1422]), 1431)), { intro: 42, credits: 1333 }, 'rounding only');
+  assert.deepEqual(s(X.fit(five, cr([36, 126]), 1431)), { intro: 36, credits: 1327 }, 'cut differently');
+  assert.deepEqual(s(X.fit(five, cr([41, 131], [1200, 1290]), 1431)), { intro: 42 }, 'only the part that fits');
   assert.equal(X.fit(five, {}, 1431), null, 'different length, nothing to compare');
-  assert.equal(X.fit(five, {}, 1604), 0);
-  assert.equal(X.fit(five, {}, 1431, true), 0, 'proven by another episode');
+  assert.deepEqual(s(X.fit(five, {}, 1604)), { intro: 42, credits: 1333 });
+  assert.deepEqual(s(X.fit(five, {}, 1431, true)), { intro: 42, credits: 1333 }, 'proven by another episode');
+  // Episode 4: the scene before the opening counts as opening there; Crunchyroll says 41-131
+  const four = X.fromAniSkip({ results: [[0, 132, 'op'], [1274, 1363, 'ed'], [0, 131, 'mixed-op']].map(([startTime, endTime, skipType]) => ({ interval: { startTime, endTime }, skipType, episodeLength: 1431 })) });
+  assert.deepEqual([s(X.fit(four, cr([41, 131], [1274, 1364]), 1431)), four.extras], [{ intro: 0, credits: 1274 }, []]);
+});
+test('entries with links to other episodes', () => {
+  const u = (id, slug) => ({ url: `https://www.crunchyroll.com/watch/${id}/${slug}` });
+  const eps = [{ number: '13', season: '1', urls: [u('GG1U2NK32', 'only-resentments'), u('G7PU41KK2', 'squish'), u('GQJUGV7W4', 'only-resentments')] }];
+  assert.equal(X.pickEpisode(eps, { id: 'GX', slug: 'squish', number: 14 }, { number: 14 }), null);
+  assert.equal(X.pickEpisode(eps, { id: 'GY', slug: 'only-resentments', number: 13 }, { number: 13 }), eps[0]);
+  assert.equal(X.pickEpisode(eps, { id: 'GZ', slug: 'other', number: 13 }, { number: 13 }), null);
 });
 test('Anime Skip points become sections, episode found by address', () => {
   const eps = [{ number: '22', season: '1', baseDuration: 1520.3, timestamps: [{ at: 42, type: { name: 'Intro' } }, { at: 1, type: { name: 'Recap' } }, { at: 131, type: { name: 'Must Watch' } }, { at: 1317, type: { name: 'Credits' } }, { at: 1407, type: { name: 'Canon' } }], urls: [{ url: 'https://www.crunchyroll.com/watch/GG1U2NZ45/the-walking-air-purifier' }] }];

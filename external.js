@@ -72,12 +72,12 @@
     let length = 0;
     for (const r of json?.results || []) {
       const t = ANISKIP[r.skipType], more = ANISKIP_MORE[r.skipType];
-      if (more && r.interval?.endTime - r.interval?.startTime >= 5 && !extras.some((x) => x.kind === more)) { extras.push({ kind: more, start: r.interval.startTime, end: r.interval.endTime }); length = r.episodeLength || length; }
+      if (more && r.interval?.endTime - r.interval?.startTime >= 5 && !extras.some((x) => x.kind === more)) { extras.push({ kind: more, start: r.interval.startTime, end: r.interval.endTime, len: r.episodeLength || 0 }); length = r.episodeLength || length; }
       if (!t || times[t] || !(r.interval?.endTime - r.interval?.startTime >= 5)) continue;
-      times[t] = { start: r.interval.startTime, end: r.interval.endTime };
+      times[t] = { start: r.interval.startTime, end: r.interval.endTime, len: r.episodeLength || 0 };
       length = r.episodeLength || length;
     }
-    return Object.keys(times).length || extras.length ? { times, extras, length } : null;
+    return Object.keys(times).length || extras.length ? { times, extras: onlyNew(extras, times), length } : null;
   }
   // Sorted by votes on the server, entries voted down are left out; the first one is the best rated
   const aniSkip = (mal, number) => once(`a:${mal}:${number}`, () => askAniSkip(mal, number));
@@ -87,6 +87,9 @@
     if (!r.ok) throw new Error('AniSkip ' + r.status);
     return fromAniSkip(await r.json());
   }
+
+  // A "mixed" entry next to a plain one is the same section
+  const onlyNew = (extras, times) => extras.filter((x) => !(x.kind === 'mixedIntro' && times.intro) && !(x.kind === 'mixedCredits' && times.credits));
 
   const ANIMESKIP = { Intro: 'intro', 'New Intro': 'intro', Credits: 'credits', 'New Credits': 'credits', Recap: 'recap', Preview: 'preview' };
   const ANIMESKIP_MORE = { 'Mixed Intro': 'mixedIntro', 'Mixed Credits': 'mixedCredits', Branding: 'branding', 'Title Card': 'titleCard', Transition: 'transition', Filler: 'filler' };
@@ -100,13 +103,20 @@
       if (t && times[t] && Math.abs(times[t].end - s.at) < 0.1) times[t].end = end;      // "Credits" followed by "New Credits"
       else if (t && !times[t] && end - s.at >= 5) times[t] = { start: s.at, end };
     });
-    return Object.keys(times).length || extras.length ? { times, extras, length: ep.baseDuration || 0 } : null;
+    return Object.keys(times).length || extras.length ? { times, extras: onlyNew(extras, times), length: ep.baseDuration || 0 } : null;
   }
   function pickEpisode(episodes, info, anime) {
     const slug = (u) => (String(u).match(/crunchyroll\.com\/(?:[a-z-]+\/)?watch\/[^/]+\/([^/?#]+)/i) || [])[1];
-    return episodes.find((e) => e.urls?.some((u) => u.url.includes('/' + info.id + '/')))
-      || (info.slug && episodes.find((e) => e.urls?.some((u) => slug(u.url) === info.slug)))
-      || episodes.find((e) => +e.absoluteNumber === info.number || (info.season && +e.season === info.season && +e.number === info.number) || (+e.number === anime.number && (!e.season || +e.season === 1) && anime.number === info.number)) || null;
+    // Some entries also carry links to other episodes. The address most of the links share is the right one.
+    const main = (e) => {
+      const n = {};
+      for (const u of e.urls || []) { const s = slug(u.url); if (s) n[s] = (n[s] || 0) + 1; }
+      return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+    };
+    const list = info.slug ? episodes.filter((e) => !main(e) || main(e) === info.slug) : episodes;
+    return list.find((e) => e.urls?.some((u) => u.url.includes('/' + info.id + '/')))
+      || (info.slug && list.find((e) => main(e) === info.slug))
+      || list.find((e) => +e.absoluteNumber === info.number || (info.season && +e.season === info.season && +e.number === info.number) || (+e.number === anime.number && (!e.season || +e.season === 1) && anime.number === info.number)) || null;
   }
   const animeSkip = async (clientId, anime, info) =>
     fromAnimeSkip(pickEpisode(await once('s:' + anime.anilist + clientId, () => loadShow(clientId, anime, info)), info, anime));
@@ -132,16 +142,31 @@
   }
 
   // ---------------- Does it fit this video? ----------------
-  // Other releases can be cut differently. Compare with Crunchyroll's own times and shift if needed.
-  // -> shift in seconds, or null when it cannot be trusted
+  // Other releases can be cut differently, so everything is compared with Crunchyroll's own times.
+  // One matching edge is enough: the databases often count the scene before the opening as part of it.
+  // -> shift in seconds, or null when it is another cut
+  function shiftFor(found, own) {
+    const a = own.start - found.start, b = own.end - found.end;
+    if (Math.abs(a) <= 2 || Math.abs(b) <= 2) return 0;      // Crunchyroll only knows whole seconds
+    return Math.abs(a - b) <= 3 && Math.abs(a) <= 120 ? (a + b) / 2 : null;
+  }
+  // -> { times, extras } that fit this video, or null when nothing can be trusted
   function fit(found, site, dur, proven) {
-    const diffs = ['intro', 'credits'].filter((t) => found.times[t] && site[t]).map((t) => site[t].start - found.times[t].start);
-    if (diffs.length) {
-      if (Math.max(...diffs) - Math.min(...diffs) > 3 || Math.abs(diffs[0]) > 120) return null;
-      return Math.abs(diffs[0]) <= 2 ? 0 : diffs[0];      // Crunchyroll only knows whole seconds
-    }
-    if (proven || (found.length && Math.abs(found.length - dur) <= 3)) return 0;
-    return null;
+    const known = ['intro', 'credits'].filter((t) => found.times[t] && site[t]).map((t) => ({ t, len: found.times[t].len ?? found.length, shift: shiftFor(found.times[t], site[t]) }));
+    const shift = (t, s) => {
+      const own = known.find((k) => k.t === t);
+      if (own) return own.shift;
+      const len = s.len ?? found.length, same = known.filter((k) => Math.abs(k.len - len) <= 1);
+      if (same.length) return same.every((k) => k.shift === same[0].shift) ? same[0].shift : null;
+      return proven || (len && Math.abs(len - dur) <= 3) ? 0 : null;
+    };
+    const move = (t, { len, ...s }) => {
+      const by = shift(t, { len });
+      return by === null ? null : { ...s, start: Math.max(0, s.start + by), end: s.end >= 99999 ? s.end : s.end + by };
+    };
+    const times = Object.fromEntries(Object.entries(found.times).map(([t, s]) => [t, move(t, s)]).filter(([, s]) => s));
+    const extras = found.extras.map((x) => move(x.kind, x)).filter(Boolean);
+    return Object.keys(times).length || extras.length ? { times, extras } : null;
   }
 
   const DBS = ['aniskip', 'animeskip'];
@@ -194,14 +219,14 @@
     if (known !== undefined) return known;
     const stats = (await get('stat:' + series)) || {}, list = (await get('eps:' + series)) || {};
     let ok = false, tried = 0;
-    for (const [id, [start]] of Object.entries(stats)) {
+    for (const [id, [start, end]] of Object.entries(stats)) {
       const other = listInfo(list, id);
       if (id === info.id || tried >= 3) continue;
       const a = other.date ? await findAnime(series, { ...other, title: info.title }) : other.number ? { mal: anime.mal, number: anime.number + other.number - info.number } : null;
       if (!a || a.mal !== anime.mal || a.number < 1) continue;
       tried++;
       const f = await aniSkip(a.mal, a.number);
-      if (f?.times.intro) { ok = Math.abs(f.times.intro.start - start) <= 4; break; }
+      if (f?.times.intro) { ok = shiftFor(f.times.intro, { start, end }) === 0; break; }
     }
     if (tried) await set(key, ok);
     return ok;
@@ -231,10 +256,10 @@
   async function run(series, info, site, dur) {
     const key = 'ext:' + info.id, clientId = (await get('animeSkipId')) || '';
     const hit = await get(key);
-    if (hit?.by && hit.client === !!clientId && !(hit.unsure && dur > 0) && Date.now() - hit.at < (Object.keys(hit.by).length ? 14 : 1) * DAY) return hit;
+    if (hit?.v === 2 && hit.client === !!clientId && !(hit.unsure && dur > 0) && Date.now() - hit.at < (Object.keys(hit.by).length ? 14 : 1) * DAY) return hit;
     try {
       const anime = await findAnime(series, info);
-      const out = { at: Date.now(), client: !!clientId, by: {}, extras: {}, anime };
+      const out = { v: 2, at: Date.now(), client: !!clientId, by: {}, extras: {}, anime };
       if (!anime) { await set(key, out); return out; }
       let failed = false;
       const safe = (p, db) => p.then((x) => { if (db) delete problems[db]; return x; }, (e) => { failed = true; if (db) problems[db] = String(e.message || e); console.debug('[Final Cut]', String(e.message || e)); return null; });
@@ -242,12 +267,11 @@
       for (const db of DBS) {
         const f = await found[db];
         if (!f) continue;
-        let shift = fit(f, site, dur, false);
-        if (shift === null && !site.intro && !site.credits && await safe(prove(series, anime, info))) shift = fit(f, site, dur, true);
-        if (shift === null) { if (!(dur > 0)) out.unsure = true; continue; }
-        const move = (s) => ({ ...s, start: Math.max(0, s.start + shift), end: s.end >= 99999 ? s.end : s.end + shift });
-        out.by[db] = Object.fromEntries(Object.entries(f.times).map(([t, s]) => [t, move(s)]));
-        out.extras[db] = f.extras.map(move);
+        let good = fit(f, site, dur, false);
+        if (!good && !site.intro && !site.credits && await safe(prove(series, anime, info))) good = fit(f, site, dur, true);
+        if (!good) { if (!(dur > 0)) out.unsure = true; continue; }
+        out.by[db] = good.times;
+        out.extras[db] = good.extras;
       }
       if (!failed) await set(key, out);
       return out;
