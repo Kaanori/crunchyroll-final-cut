@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "version": "1.5.0",
+  "description": "__MSG_desc__",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.crunchyroll.com/*",
+    "https://static.crunchyroll.com/*"
+  ],
+  "icons": {
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "__MSG_title__"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.crunchyroll.com/*"
+      ],
+      "js": [
+        "logic.js",
+        "community.js",
+        "content.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.crunchyroll.com/*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "final-cut-for-crunchyroll@kaanori",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "default_locale": "en"
+}

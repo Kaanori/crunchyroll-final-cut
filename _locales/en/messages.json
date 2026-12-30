@@ -1,0 +1,305 @@
+{
+  "name": {
+    "message": "Final Cut for Crunchyroll (unofficial)"
+  },
+  "desc": {
+    "message": "Watch episodes back to back: cuts recaps, openings, endings and previews and switches to the next episode without a visible break."
+  },
+  "title": {
+    "message": "Final Cut"
+  },
+  "fullscreenLost": {
+    "message": "Fullscreen ended during the switch – press F"
+  },
+  "preloadOff": {
+    "message": "Preloading does not work here – switching with a short fade"
+  },
+  "clickToPlay": {
+    "message": "Click the picture once to continue"
+  },
+  "startOver": {
+    "message": "Episode was already finished – starting from the beginning"
+  },
+  "recap": {
+    "message": "Recap"
+  },
+  "prolog": {
+    "message": "Prologue"
+  },
+  "intro": {
+    "message": "Opening"
+  },
+  "credits": {
+    "message": "Ending"
+  },
+  "preview": {
+    "message": "Preview"
+  },
+  "srcManual": {
+    "message": "set by hand"
+  },
+  "srcSite": {
+    "message": "Crunchyroll"
+  },
+  "srcTemplate": {
+    "message": "series template"
+  },
+  "srcPattern": {
+    "message": "series pattern"
+  },
+  "srcNone": {
+    "message": "not detected"
+  },
+  "srcOff": {
+    "message": "off"
+  },
+  "waiting": {
+    "message": "Waiting for the video …"
+  },
+  "times": {
+    "message": "Times: $1"
+  },
+  "thisEpisode": {
+    "message": "this episode"
+  },
+  "episodeN": {
+    "message": "Episode $1"
+  },
+  "close": {
+    "message": "Close"
+  },
+  "nowHint": {
+    "message": "“Now” uses the current position in the video."
+  },
+  "start": {
+    "message": "start"
+  },
+  "end": {
+    "message": "end"
+  },
+  "now": {
+    "message": "Now"
+  },
+  "dontSkip": {
+    "message": "Do not skip"
+  },
+  "asTemplate": {
+    "message": "Use as series template"
+  },
+  "backToAuto": {
+    "message": "Back to automatic"
+  },
+  "badTime": {
+    "message": "Please enter minutes:seconds, e.g. 1:30"
+  },
+  "needStart": {
+    "message": "Now set the start, then it will be saved"
+  },
+  "needEnd": {
+    "message": "Now set the end, then it will be saved"
+  },
+  "badRange": {
+    "message": "Not saved: these times do not fit this section"
+  },
+  "savedFor": {
+    "message": "Saved for $1"
+  },
+  "notSaved": {
+    "message": "Not saved: the extension was reloaded – please reload the page"
+  },
+  "autoActive": {
+    "message": "Automatic times active"
+  },
+  "noSeries": {
+    "message": "Series not recognised – no template possible"
+  },
+  "noTimes": {
+    "message": "No times set yet"
+  },
+  "templateSaved": {
+    "message": "Template saved: used for episodes without detected times"
+  },
+  "sharpness": {
+    "message": "Sharpness"
+  },
+  "off": {
+    "message": "off"
+  },
+  "noIntroHere": {
+    "message": "An opening cannot start here"
+  },
+  "cutTooEarly": {
+    "message": "Cutting only works in the second half of the episode"
+  },
+  "noNext": {
+    "message": "No next episode found"
+  },
+  "enable": {
+    "message": "Turn Final Cut on"
+  },
+  "version": {
+    "message": "Version $1"
+  },
+  "editTimes": {
+    "message": "Edit times of this episode"
+  },
+  "skipHead": {
+    "message": "Skip"
+  },
+  "prologLong": {
+    "message": "Prologue before the opening"
+  },
+  "showFirst": {
+    "message": "Show everything in the first episode"
+  },
+  "switchHead": {
+    "message": "Switching"
+  },
+  "autoNext": {
+    "message": "Go to the next episode automatically"
+  },
+  "preloadOpt": {
+    "message": "Seamless cut by preloading"
+  },
+  "fade": {
+    "message": "Fallback fade (milliseconds)"
+  },
+  "pictureHead": {
+    "message": "Picture"
+  },
+  "comparePreview": {
+    "message": "Compare before and after"
+  },
+  "maxQuality": {
+    "message": "Always force the highest quality"
+  },
+  "fineHead": {
+    "message": "Fine tuning"
+  },
+  "introPad": {
+    "message": "Entry after the opening (± seconds)"
+  },
+  "creditsPad": {
+    "message": "Start of the ending (± seconds)"
+  },
+  "sceneMin": {
+    "message": "Show scenes after the ending from (seconds)"
+  },
+  "useTemplate": {
+    "message": "Use series template when times are missing"
+  },
+  "keysHead": {
+    "message": "Keys in the video"
+  },
+  "keySharp": {
+    "message": "Sharpness: off, 50, 100, 200 %"
+  },
+  "keySharpFine": {
+    "message": "Adjust sharpness in small steps"
+  },
+  "keyEdit": {
+    "message": "Edit times"
+  },
+  "keyIntro": {
+    "message": "Opening starts here"
+  },
+  "keyCut": {
+    "message": "Cut to the next episode here"
+  },
+  "shift": {
+    "message": "Shift"
+  },
+  "openEpisodeFirst": {
+    "message": "Open an episode on Crunchyroll first. If the tab was already open before installing, reload it."
+  },
+  "pvTitle": {
+    "message": "Compare sharpness"
+  },
+  "pvOriginal": {
+    "message": "Original"
+  },
+  "pvOwn": {
+    "message": "+ Your screenshot"
+  },
+  "pvSample": {
+    "message": "Sample"
+  },
+  "pvStrength": {
+    "message": "Strength"
+  },
+  "pvFull": {
+    "message": "Full picture"
+  },
+  "pvCenter": {
+    "message": "Center"
+  },
+  "pvLeft": {
+    "message": "Left"
+  },
+  "pvRight": {
+    "message": "Right"
+  },
+  "pvCloseup": {
+    "message": "Close-up"
+  },
+  "pvPicture": {
+    "message": "Picture $1"
+  },
+  "pvUse": {
+    "message": "Use this strength"
+  },
+  "pvUsed": {
+    "message": "Saved"
+  },
+  "pvHint": {
+    "message": "Drag the line. Drop or paste your own fullscreen screenshot – it stays on your computer. Turn the filter off before taking it."
+  },
+  "srcShared": {
+    "message": "shared"
+  },
+  "community": {
+    "message": "Use shared times from GitHub"
+  },
+  "allEpisodes": {
+    "message": "All episodes of this anime"
+  },
+  "episode": {
+    "message": "Episode"
+  },
+  "seriesHelp": {
+    "message": "Times as 0:46-1:27. Empty means automatic, “off” means never skip. Grey values were detected or shared, orange ones are yours. The first row fills all ticked episodes."
+  },
+  "noEpisodes": {
+    "message": "No episodes known yet. Open the series page on Crunchyroll once and wait a few seconds. For further seasons, select them there."
+  },
+  "selectAll": {
+    "message": "Select all episodes"
+  },
+  "setAll": {
+    "message": "Set for all ticked"
+  },
+  "badRangeFormat": {
+    "message": "Please enter a range such as 0:46-1:27"
+  },
+  "savedCount": {
+    "message": "Saved for $1 episodes"
+  },
+  "share": {
+    "message": "Share my times"
+  },
+  "reloadShared": {
+    "message": "Reload shared times"
+  },
+  "sharedLoaded": {
+    "message": "Shared times for $1 episodes"
+  },
+  "copied": {
+    "message": "Times copied – paste them into the GitHub page"
+  },
+  "copyFailed": {
+    "message": "Could not copy the times"
+  },
+  "openSeriesFirst": {
+    "message": "Open a series or an episode on Crunchyroll first."
+  }
+}

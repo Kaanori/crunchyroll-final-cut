@@ -1,0 +1,305 @@
+{
+  "name": {
+    "message": "Final Cut für Crunchyroll (inoffiziell)"
+  },
+  "desc": {
+    "message": "Folgen am Stück schauen: schneidet Rückblick, Vorspann, Abspann und Vorschau heraus und wechselt ohne sichtbare Unterbrechung zur nächsten Folge."
+  },
+  "title": {
+    "message": "Final Cut"
+  },
+  "fullscreenLost": {
+    "message": "Vollbild wurde beim Wechsel beendet – Taste F drücken"
+  },
+  "preloadOff": {
+    "message": "Vorladen klappt hier nicht – Wechsel läuft mit kurzer Blende"
+  },
+  "clickToPlay": {
+    "message": "Klicke einmal ins Bild, dann geht es weiter"
+  },
+  "startOver": {
+    "message": "Folge war schon zu Ende gesehen – beginnt von vorn"
+  },
+  "recap": {
+    "message": "Rückblick"
+  },
+  "prolog": {
+    "message": "Einleitung"
+  },
+  "intro": {
+    "message": "Vorspann"
+  },
+  "credits": {
+    "message": "Abspann"
+  },
+  "preview": {
+    "message": "Vorschau"
+  },
+  "srcManual": {
+    "message": "von Hand"
+  },
+  "srcSite": {
+    "message": "Crunchyroll"
+  },
+  "srcTemplate": {
+    "message": "Serien-Vorlage"
+  },
+  "srcPattern": {
+    "message": "Serienmuster"
+  },
+  "srcNone": {
+    "message": "nicht erkannt"
+  },
+  "srcOff": {
+    "message": "aus"
+  },
+  "waiting": {
+    "message": "Warte auf das Video …"
+  },
+  "times": {
+    "message": "Zeiten: $1"
+  },
+  "thisEpisode": {
+    "message": "diese Folge"
+  },
+  "episodeN": {
+    "message": "Folge $1"
+  },
+  "close": {
+    "message": "Schließen"
+  },
+  "nowHint": {
+    "message": "„Jetzt“ übernimmt die aktuelle Position im Video."
+  },
+  "start": {
+    "message": "Anfang"
+  },
+  "end": {
+    "message": "Ende"
+  },
+  "now": {
+    "message": "Jetzt"
+  },
+  "dontSkip": {
+    "message": "Nicht springen"
+  },
+  "asTemplate": {
+    "message": "Als Vorlage für die Serie"
+  },
+  "backToAuto": {
+    "message": "Zurück auf automatisch"
+  },
+  "badTime": {
+    "message": "Zeit bitte als Minuten:Sekunden eingeben, z. B. 1:30"
+  },
+  "needStart": {
+    "message": "Jetzt noch den Anfang setzen, dann wird gespeichert"
+  },
+  "needEnd": {
+    "message": "Jetzt noch das Ende setzen, dann wird gespeichert"
+  },
+  "badRange": {
+    "message": "Nicht gespeichert: Diese Zeiten passen nicht zu diesem Abschnitt"
+  },
+  "savedFor": {
+    "message": "Gespeichert für $1"
+  },
+  "notSaved": {
+    "message": "Nicht gespeichert: Erweiterung wurde neu geladen – bitte die Seite neu laden"
+  },
+  "autoActive": {
+    "message": "Automatische Zeiten aktiv"
+  },
+  "noSeries": {
+    "message": "Serie nicht erkannt – Vorlage nicht möglich"
+  },
+  "noTimes": {
+    "message": "Noch keine Zeiten gesetzt"
+  },
+  "templateSaved": {
+    "message": "Vorlage gespeichert: gilt für Folgen ohne erkannte Zeiten"
+  },
+  "sharpness": {
+    "message": "Schärfe"
+  },
+  "off": {
+    "message": "aus"
+  },
+  "noIntroHere": {
+    "message": "Hier kann kein Vorspann beginnen"
+  },
+  "cutTooEarly": {
+    "message": "Schnitt geht erst in der zweiten Hälfte der Folge"
+  },
+  "noNext": {
+    "message": "Keine nächste Folge gefunden"
+  },
+  "enable": {
+    "message": "Final Cut einschalten"
+  },
+  "version": {
+    "message": "Version $1"
+  },
+  "editTimes": {
+    "message": "Zeiten dieser Folge bearbeiten"
+  },
+  "skipHead": {
+    "message": "Überspringen"
+  },
+  "prologLong": {
+    "message": "Einleitung vor dem Vorspann"
+  },
+  "showFirst": {
+    "message": "In der ersten Folge alles zeigen"
+  },
+  "switchHead": {
+    "message": "Wechsel"
+  },
+  "autoNext": {
+    "message": "Automatisch zur nächsten Folge"
+  },
+  "preloadOpt": {
+    "message": "Nahtloser Schnitt durch Vorladen"
+  },
+  "fade": {
+    "message": "Ersatz-Blende (Millisekunden)"
+  },
+  "pictureHead": {
+    "message": "Bild"
+  },
+  "comparePreview": {
+    "message": "Vorher und nachher vergleichen"
+  },
+  "maxQuality": {
+    "message": "Immer höchste Qualität erzwingen"
+  },
+  "fineHead": {
+    "message": "Feineinstellung"
+  },
+  "introPad": {
+    "message": "Einstieg nach dem Vorspann (± Sekunden)"
+  },
+  "creditsPad": {
+    "message": "Beginn des Abspanns (± Sekunden)"
+  },
+  "sceneMin": {
+    "message": "Szene nach dem Abspann zeigen ab (Sekunden)"
+  },
+  "useTemplate": {
+    "message": "Serien-Vorlage nutzen, wenn Zeiten fehlen"
+  },
+  "keysHead": {
+    "message": "Tasten im Video"
+  },
+  "keySharp": {
+    "message": "Schärfe: aus, 50, 100, 200 %"
+  },
+  "keySharpFine": {
+    "message": "Schärfe feiner einstellen"
+  },
+  "keyEdit": {
+    "message": "Zeiten bearbeiten"
+  },
+  "keyIntro": {
+    "message": "Vorspann beginnt hier"
+  },
+  "keyCut": {
+    "message": "Hier zur nächsten Folge schneiden"
+  },
+  "shift": {
+    "message": "Umschalt"
+  },
+  "openEpisodeFirst": {
+    "message": "Öffne zuerst eine Folge auf Crunchyroll. War der Tab schon vor der Installation offen, lade ihn neu."
+  },
+  "pvTitle": {
+    "message": "Schärfe vergleichen"
+  },
+  "pvOriginal": {
+    "message": "Original"
+  },
+  "pvOwn": {
+    "message": "+ Eigener Screenshot"
+  },
+  "pvSample": {
+    "message": "Beispiel"
+  },
+  "pvStrength": {
+    "message": "Stärke"
+  },
+  "pvFull": {
+    "message": "Ganzes Bild"
+  },
+  "pvCenter": {
+    "message": "Mitte"
+  },
+  "pvLeft": {
+    "message": "Links"
+  },
+  "pvRight": {
+    "message": "Rechts"
+  },
+  "pvCloseup": {
+    "message": "Nahaufnahme"
+  },
+  "pvPicture": {
+    "message": "Bild $1"
+  },
+  "pvUse": {
+    "message": "Diese Stärke verwenden"
+  },
+  "pvUsed": {
+    "message": "Gespeichert"
+  },
+  "pvHint": {
+    "message": "Zieh die Linie hin und her. Eigene Vollbild-Screenshots kannst du hineinziehen oder einfügen, sie bleiben auf deinem Rechner. Schalte den Filter vorher aus."
+  },
+  "srcShared": {
+    "message": "geteilt"
+  },
+  "community": {
+    "message": "Geteilte Zeiten von GitHub nutzen"
+  },
+  "allEpisodes": {
+    "message": "Alle Folgen dieses Anime"
+  },
+  "episode": {
+    "message": "Folge"
+  },
+  "seriesHelp": {
+    "message": "Zeiten als 0:46-1:27. Leer heißt automatisch, „aus“ heißt nie überspringen. Graue Werte wurden erkannt oder geteilt, orange sind deine. Die erste Zeile gilt für alle angehakten Folgen."
+  },
+  "noEpisodes": {
+    "message": "Noch keine Folgen bekannt. Öffne einmal die Serienseite auf Crunchyroll und warte ein paar Sekunden. Weitere Staffeln dort auswählen."
+  },
+  "selectAll": {
+    "message": "Alle Folgen auswählen"
+  },
+  "setAll": {
+    "message": "Für alle angehakten"
+  },
+  "badRangeFormat": {
+    "message": "Bitte einen Bereich wie 0:46-1:27 eingeben"
+  },
+  "savedCount": {
+    "message": "Für $1 Folgen gespeichert"
+  },
+  "share": {
+    "message": "Meine Zeiten teilen"
+  },
+  "reloadShared": {
+    "message": "Geteilte Zeiten neu laden"
+  },
+  "sharedLoaded": {
+    "message": "Geteilte Zeiten für $1 Folgen"
+  },
+  "copied": {
+    "message": "Zeiten kopiert – füge sie auf der GitHub-Seite ein"
+  },
+  "copyFailed": {
+    "message": "Zeiten konnten nicht kopiert werden"
+  },
+  "openSeriesFirst": {
+    "message": "Öffne zuerst eine Serie oder Folge auf Crunchyroll."
+  }
+}

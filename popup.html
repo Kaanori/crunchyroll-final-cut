@@ -1,0 +1,46 @@
+<!doctype html><html><meta charset="utf-8"><title>Final Cut</title>
+<style>
+*{box-sizing:border-box}
+body{width:330px;margin:0;padding:16px;background:#16181d;color:#f2f3f5;font:14px/1.4 system-ui,sans-serif}
+h1{font-size:17px;margin:0;font-weight:600}
+h2{font-size:14px;margin:18px 0 4px;font-weight:600}
+label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0}
+input[type=checkbox]{width:18px;height:18px;accent-color:#ff9a4d;flex:none}
+input[type=range]{width:100%;margin:0 0 6px;accent-color:#ff9a4d}
+output{color:#b4b8c0;font-variant-numeric:tabular-nums}
+input[type=number]{width:72px;background:#0d0f12;color:#fff;border:1px solid #454b55;border-radius:6px;padding:6px;font:inherit}
+small a,.link{color:#ffb074}
+button{width:100%;margin-top:14px;background:#ff9a4d;color:#1a1005;border:0;border-radius:6px;padding:10px;font:inherit;font-weight:600;cursor:pointer}
+.second{margin-top:8px;background:#2d3138;color:#fff}
+:focus-visible{outline:2px solid #ffb074;outline-offset:2px}
+small{color:#b4b8c0;font-size:12.5px;display:block}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:4px 0 0;font-size:13px}
+dt{white-space:nowrap}dd{margin:0;color:#b4b8c0}
+</style>
+<label><span><h1>Final Cut</h1><small id="ver"></small></span><input type="checkbox" data-k="enabled" data-i18n-label="enable"></label>
+<button id="edit" data-i18n="editTimes"></button><button id="all" class="second" data-i18n="allEpisodes"></button><small id="msg" role="status"></small>
+<h2 data-i18n="skipHead"></h2>
+<label><span data-i18n="recap"></span><input type="checkbox" data-k="recap"></label>
+<label><span data-i18n="prologLong"></span><input type="checkbox" data-k="prolog"></label>
+<label><span data-i18n="intro"></span><input type="checkbox" data-k="intro"></label>
+<label><span data-i18n="credits"></span><input type="checkbox" data-k="credits"></label>
+<label><span data-i18n="preview"></span><input type="checkbox" data-k="preview"></label>
+<label><span data-i18n="showFirst"></span><input type="checkbox" data-k="showFirst"></label>
+<label><span data-i18n="community"></span><input type="checkbox" data-k="community"></label>
+<h2 data-i18n="switchHead"></h2>
+<label><span data-i18n="autoNext"></span><input type="checkbox" data-k="autoNext"></label>
+<label><span data-i18n="preloadOpt"></span><input type="checkbox" data-k="preload"></label>
+<label><span data-i18n="fade"></span><input type="number" min="0" max="1500" step="50" data-k="fadeMs"></label>
+<h2 data-i18n="pictureHead"></h2>
+<label><span data-i18n="sharpness"></span><output id="sv"></output></label>
+<input type="range" min="0" max="300" step="5" data-k="sharpness" data-i18n-label="sharpness">
+<a class="link" href="preview/index.html" target="_blank" data-i18n="comparePreview"></a>
+<label><span data-i18n="maxQuality"></span><input type="checkbox" data-k="maxQuality"></label>
+<h2 data-i18n="fineHead"></h2>
+<label><span data-i18n="introPad"></span><input type="number" min="-15" max="15" step="0.5" data-k="introPad"></label>
+<label><span data-i18n="creditsPad"></span><input type="number" min="-15" max="15" step="0.5" data-k="creditsPad"></label>
+<label><span data-i18n="sceneMin"></span><input type="number" min="5" max="600" step="5" data-k="sceneMin"></label>
+<label><span data-i18n="useTemplate"></span><input type="checkbox" data-k="template"></label>
+<h2 data-i18n="keysHead"></h2>
+<dl><dt>Alt+<span data-i18n="shift"></span>+S</dt><dd data-i18n="keySharp"></dd><dt>Alt+<span data-i18n="shift"></span>+↑ ↓</dt><dd data-i18n="keySharpFine"></dd><dt>Alt+<span data-i18n="shift"></span>+E</dt><dd data-i18n="keyEdit"></dd><dt>Alt+<span data-i18n="shift"></span>+O</dt><dd data-i18n="keyIntro"></dd><dt>Alt+<span data-i18n="shift"></span>+N</dt><dd data-i18n="keyCut"></dd></dl>
+<script src="logic.js"></script><script src="popup.js"></script></html>

@@ -1,0 +1,43 @@
+name: Shared times
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency: shared-times
+
+jobs:
+  merge:
+    # New submissions are checked. They are merged once the owner adds the label "accepted";
+    # the owner's own submissions are merged right away.
+    if: >-
+      startsWith(github.event.issue.title, '[times]') && github.event.issue.state == 'open' &&
+      (github.event.action == 'opened' || github.event.label.name == 'accepted')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: node .github/scripts/merge-times.mjs
+      - name: Merge
+        if: steps.check.outputs.ok == 'true' && (github.event.label.name == 'accepted' || github.event.issue.user.login == github.repository_owner)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+          MESSAGE: ${{ steps.check.outputs.message }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/series
+          git diff --cached --quiet || { git commit -m "Add shared times (#$NUMBER)"; git push; }
+          gh issue close "$NUMBER" --comment "$MESSAGE Added, thank you! The extension picks it up within a few hours."
+      - name: Reply
+        if: steps.check.outputs.ok != 'true' || (github.event.label.name != 'accepted' && github.event.issue.user.login != github.repository_owner)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+          MESSAGE: ${{ steps.check.outputs.message }}
+        run: gh issue comment "$NUMBER" --body "$MESSAGE"
