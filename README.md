@@ -17,6 +17,7 @@ episode without a visible break.
 - **Times can be edited** for one episode or for a whole anime in advance.
 - **Shared times:** corrections made by others are loaded automatically.
 - **Fills gaps** with times from the community databases AniSkip and Anime Skip.
+- **Detects missing times** by comparing the sound of several episodes.
 - **Highest quality:** pins the best available resolution instead of "auto".
 - **Sharpening filter** from 0 to 300 %, with a before/after preview.
 
@@ -88,6 +89,24 @@ repository. Please contribute times there, too.
 
 If AniSkip does not answer, check whether a DNS blocker such as Pi-hole blocks
 `api.aniskip.com`.
+
+## Detecting missing times by sound
+
+If nobody knows the opening or ending of an episode, "All episodes of this anime"
+shows a button **Detect missing times**. A Crunchyroll tab then plays the start and
+the end of those episodes at 8x speed, silently, and looks for the same song at
+different positions in several episodes. Expect about two minutes per episode.
+
+- Needs at least two episodes that use the same song. Films, one-off songs and
+  recaps are not recognised.
+- Times found are usually within one or two seconds. If a neighbouring episode's
+  times are known, its exact edges are used.
+- They only fill gaps: every other source comes first. "Detected by sound" shows up
+  as the source, and you can overwrite or switch off each one.
+- A song with story underneath sounds the same as one without. Check episodes where
+  Crunchyroll offers no skip button on purpose.
+- Only loudness per frequency band is compared, in memory. No sound is stored or
+  sent, and the picture is not used. Your watch progress does not change.
 
 ## Sharpness preview
 

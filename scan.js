@@ -77,7 +77,7 @@
       let rec = null, last = -1;
       tap.onaudioprocess = () => {
         const t = v.currentTime;
-        if (!rec || v.seeking || v.paused || v.readyState < 3 || t === last) return;
+        if (!rec || v.seeking || v.paused || v.readyState < 3 || t === last || t < range[0] || t > range[1]) return;
         last = t;
         an.getFloatFrequencyData(bins);
         const s = Math.floor(t / D.BIN), r = rec[s] || (rec[s] = { n: 0, x: new Array(D.BANDS).fill(0) });
@@ -95,7 +95,9 @@
         for (let i = 0; i < 30 && Math.abs(v.currentTime - t) > 20; i++) await sleep(100);
         if (Math.abs(v.currentTime - t) > 20) v.currentTime = t;
       };
+      let range = [0, 0];
       const play = async (from, to, into, tell) => {
+        range = [from - 2, to + 2];
         rec = null; v.playbackRate = 1; await seek(from);
         await until(() => { if (v.paused) v.play().catch(() => {}); return !v.seeking && v.readyState >= 3 && Math.abs(v.currentTime - from) <= 20; }, 45000, 'seek');
         rec = into;
@@ -116,7 +118,7 @@
       };
       for (const [i, k] of want.entries()) {
         const [from, to] = parts[k], mine = {};
-        await play(from, to, mine, (t) => onProgress((i + (t - from) / (to - from)) / want.length));
+        await play(from, to, mine, (t) => onProgress((i + Math.max(0, t - from) / (to - from)) / want.length));
         // Hiccups leave holes: listen to those again
         for (let round = 0; round < 2; round++) {
           const holes = [];

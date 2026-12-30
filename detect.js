@@ -48,8 +48,10 @@
     return { a: [s, e], b: [s + d, e + d], score: best.score };
   }
 
+  const SOLO = 0.75;            // a single match has to be this clear, several may be weaker
   const overlap = ([a, b], [c, d]) => Math.max(0, Math.min(b, d) - Math.max(a, c)) / (Math.max(b, d) - Math.min(a, c));
-  const median = (l) => { const s = [...l].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  // With an even number the tighter value: rather skip a second too little than cut into the story
+  const middle = (l, up) => { const s = [...l].sort((a, b) => a - b); return s[up ? s.length >> 1 : (s.length - 1) >> 1]; };
 
   // matches: [{ a, b, score, known }], known = the same section in the other episode if it is already known
   // -> { start, end, votes } or null
@@ -62,13 +64,14 @@
     });
     let best = null;
     for (const f of found) {
-      const same = found.filter((g) => overlap(f.t, g.t) >= 0.7), len = f.t[1] - f.t[0];
+      const same = found.filter((g) => overlap(f.t, g.t) >= 0.6), len = f.t[1] - f.t[0];
+      if (same.length < 2 && f.score < SOLO) continue;
       if (!best || same.length > best.same.length || (same.length === best.same.length && len > best.len)) best = { same, len };
     }
-    if (!best || (best.same.length < 2 && best.same[0].score < 0.6)) return null;
+    if (!best) return null;
     const use = best.same.some((f) => f.exact) ? best.same.filter((f) => f.exact) : best.same;
     const r = (x) => Math.round(x * 10) / 10;
-    return { start: r(median(use.map((f) => f.t[0]))), end: r(median(use.map((f) => f.t[1]))), votes: best.same.length };
+    return { start: r(middle(use.map((f) => f.t[0]), true)), end: r(middle(use.map((f) => f.t[1]), false)), votes: best.same.length };
   }
 
   // Which part of an episode to listen to

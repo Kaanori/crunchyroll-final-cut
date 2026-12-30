@@ -138,3 +138,10 @@ test('detected times only fill gaps', () => {
   assert.equal(FC.resolve({ site: {}, detected, dur: 1431, cfg }).intro.source, 'detected');
   assert.equal(FC.resolve({ site: { intro: { start: 0, end: 90 } }, detected, dur: 1431, cfg }).intro.source, 'site');
 });
+test('detection decides between contradicting matches', () => {
+  // Mob Psycho 100, episode 3: with episode 4 the sound stays the same for 20 s after the opening
+  assert.deepEqual(D.decide([{ a: [41.5, 130.5], b: [62, 151], score: 0.9 }, { a: [38.5, 153.8], b: [54.5, 169.8], score: 0.85 }]), { start: 41.5, end: 130.5, votes: 2 });
+  // Episode 2: a weak chance match must not hide the clear one
+  assert.deepEqual(D.decide([{ a: [1130, 1250], b: [1, 2], score: 0.55 }, { a: [1329.5, 1421.3], b: [3, 4], score: 0.9 }]), { start: 1329.5, end: 1421.3, votes: 1 });
+  assert.equal(D.decide([{ a: [1324, 1350.5], b: [1132.5, 1159], score: 0.64 }]), null, 'background music');
+});
