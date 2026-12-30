@@ -145,3 +145,12 @@ test('detection decides between contradicting matches', () => {
   assert.deepEqual(D.decide([{ a: [1130, 1250], b: [1, 2], score: 0.55 }, { a: [1329.5, 1421.3], b: [3, 4], score: 0.9 }]), { start: 1329.5, end: 1421.3, votes: 1 });
   assert.equal(D.decide([{ a: [1324, 1350.5], b: [1132.5, 1159], score: 0.64 }]), null, 'background music');
 });
+test('measured on Crunchyroll: Mob Psycho 100, episodes 2, 4 and 5', () => {
+  const m = (...l) => D.decide(l.map(([a, b, score]) => ({ a: [a, b], b: [0, 1], score })));
+  const near = (x, [a, b]) => assert.ok(Math.abs(x.start - a) <= 4.5 && Math.abs(x.end - b) <= 2, JSON.stringify([x, a, b]));
+  near(m([56, 146.3, 0.913], [54.5, 169.8, 0.854], [56, 152.5, 0.759]), [57, 147]);
+  near(m([42.3, 132.3, 0.706], [43.5, 134, 0.784], [42, 138.5, 0.759]), [43, 133]);
+  near(m([1329.5, 1421.3, 0.9], [1333.3, 1421.3, 0.822]), [1333, 1422]);
+  near(m([1343.5, 1435.3, 0.9], [1347, 1450.8, 0.679]), [1347, 1436]);
+  near(m([1346.5, 1434.5, 0.822], [1346, 1449.8, 0.679]), [1342, 1436]);
+});

@@ -69,7 +69,9 @@
       if (!best || same.length > best.same.length || (same.length === best.same.length && len > best.len)) best = { same, len };
     }
     if (!best) return null;
-    const use = best.same.some((f) => f.exact) ? best.same.filter((f) => f.exact) : best.same;
+    // The clearest matches decide about the edges
+    const top = Math.max(...best.same.map((f) => f.score)) - 0.1;
+    const use = best.same.some((f) => f.exact) ? best.same.filter((f) => f.exact) : best.same.filter((f) => f.score >= top);
     const r = (x) => Math.round(x * 10) / 10;
     return { start: r(middle(use.map((f) => f.t[0]), true)), end: r(middle(use.map((f) => f.t[1]), false)), votes: best.same.length };
   }
