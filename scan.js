@@ -89,19 +89,26 @@
         }
       };
       const parts = D.parts(v.duration), want = ['intro', 'credits'].filter((k) => item[k]), out = {};
+      // Through Crunchyroll's own player (page.js): moving the video itself can block it for over a minute
+      const seek = async (t) => {
+        f.contentDocument.dispatchEvent(new CustomEvent('finalcut-seek', { detail: String(t) }));
+        for (let i = 0; i < 30 && Math.abs(v.currentTime - t) > 20; i++) await sleep(100);
+        if (Math.abs(v.currentTime - t) > 20) v.currentTime = t;
+      };
       const play = async (from, to, into, tell) => {
-        rec = null; v.playbackRate = 1; v.currentTime = from;
-        await until(() => { if (v.paused) v.play().catch(() => {}); if (!v.seeking && Math.abs(v.currentTime - from) > 20) v.currentTime = from; return !v.seeking && v.readyState >= 3 && Math.abs(v.currentTime - from) <= 20; }, 45000, 'seek');
+        rec = null; v.playbackRate = 1; await seek(from);
+        await until(() => { if (v.paused) v.play().catch(() => {}); return !v.seeking && v.readyState >= 3 && Math.abs(v.currentTime - from) <= 20; }, 45000, 'seek');
         rec = into;
-        let pos = v.currentTime, moved = Date.now();
+        let pos = v.currentTime, moved = Date.now(), kicked = false;
         while (v.currentTime < to && !v.ended) {
           if (cancelled) throw new Error('cancelled');
           if (v.preservesPitch) v.preservesPitch = false;
           if (v.playbackRate !== SPEED) v.playbackRate = SPEED;
           if (v.muted) v.muted = false;
           if (v.paused) v.play().catch(() => {});
-          if (v.currentTime > pos + 0.2) { pos = v.currentTime; moved = Date.now(); }
-          if (Date.now() - moved > 25000) throw new Error('stalled');
+          if (v.currentTime > pos + 0.2) { pos = v.currentTime; moved = Date.now(); kicked = false; }
+          if (Date.now() - moved > 6000 && !kicked) { kicked = true; await seek(pos + 0.5); }
+          if (Date.now() - moved > 30000) throw new Error('stalled');
           tell?.(v.currentTime);
           await sleep(100);
         }

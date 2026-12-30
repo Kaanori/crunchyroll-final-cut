@@ -74,6 +74,10 @@
     }
     return null;
   }
+  if (scanning) document.addEventListener('finalcut-seek', (e) => {
+    const t = +e.detail, p = findPlayer(player()?.querySelector('video'));
+    if (t >= 0) try { p?.seek(t); } catch { /* scan.js falls back to the video itself */ }
+  });
   let video = null, api = null, pinned = null, tries = 0, relaxUntil = 0, stuckSince = 0;
   setInterval(() => {
     const v = player()?.querySelector('video') || null;
