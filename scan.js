@@ -91,8 +91,8 @@
       const parts = D.parts(v.duration), want = ['intro', 'credits'].filter((k) => item[k]), out = {};
       for (const [i, k] of want.entries()) {
         const [from, to] = parts[k];
-        rec = null; v.currentTime = from;
-        await until(() => { if (v.paused) v.play().catch(() => {}); if (!v.seeking && Math.abs(v.currentTime - from) > 5) v.currentTime = from; return !v.seeking && v.readyState >= 3 && Math.abs(v.currentTime - from) <= 5; }, 30000, 'seek');
+        rec = null; v.playbackRate = 1; v.currentTime = from;
+        await until(() => { if (v.paused) v.play().catch(() => {}); if (!v.seeking && Math.abs(v.currentTime - from) > 20) v.currentTime = from; return !v.seeking && v.readyState >= 3 && Math.abs(v.currentTime - from) <= 20; }, 45000, 'seek');
         const mine = rec = {};
         let pos = v.currentTime, moved = Date.now();
         while (v.currentTime < to && !v.ended) {

@@ -30,15 +30,17 @@
     let best = null;
     for (let shift = -(A.rows.length - min); shift <= B.rows.length - min; shift++) {
       const i0 = Math.max(0, -shift), n = Math.min(A.rows.length, B.rows.length - shift) - i0;
-      let sum = 0, start = 0;
+      let sum = 0, start = 0, heard = 0;
       for (let i = 0; i < n; i++) {
         const x = A.rows[i0 + i], y = B.rows[i0 + i + shift];
+        // Silent or not measured: says nothing either way
+        if (!x || !y) { sum = Math.max(0, sum - 0.03); if (!sum) { start = i + 1; heard = 0; } continue; }
         let s = 0;
-        if (x && y) for (let k = 0; k < BANDS; k++) s += x[k] * y[k];
-        sum += s - BASE;
-        if (sum <= 0) { sum = 0; start = i + 1; continue; }
-        const len = i + 1 - start, score = sum / len + BASE;
-        if (len >= min && len <= max && score >= 0.5 && (!best || sum > best.sum)) best = { a: start, b: i + 1, sum, score, shift, i0 };
+        for (let k = 0; k < BANDS; k++) s += x[k] * y[k];
+        sum += s - BASE; heard++;
+        if (sum <= 0) { sum = 0; heard = 0; start = i + 1; continue; }
+        const len = i + 1 - start, score = sum / heard + BASE;
+        if (heard >= len * 0.5 && len >= min && len <= max && score >= 0.5 && (!best || sum > best.sum)) best = { a: start, b: i + 1, sum, score, shift, i0 };
       }
     }
     if (!best) return null;
