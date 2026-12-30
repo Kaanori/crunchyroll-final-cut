@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_name__",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "__MSG_desc__",
   "permissions": [
     "storage"
@@ -27,7 +27,9 @@
         "logic.js",
         "community.js",
         "external.js",
-        "content.js"
+        "detect.js",
+        "content.js",
+        "scan.js"
       ],
       "run_at": "document_start"
     },

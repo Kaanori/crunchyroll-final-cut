@@ -84,7 +84,7 @@
     return best && best.n >= Math.max(4, all.length * 0.2) ? best : null;
   }
 
-  function resolve({ manual, shared, site, external, externalFirst, template, pattern, dur, cfg }) {
+  function resolve({ manual, shared, site, external, externalFirst, detected, template, pattern, dur, cfg }) {
     const out = {};
     const intro = valid('intro', site && site.intro, dur);
     for (const type of TYPES) {
@@ -103,6 +103,7 @@
         if (seg) source = 'site';
         if (ext && (!seg || externalFirst)) { seg = ext; source = found.db || 'external'; }
         else if (seg) { /* Crunchyroll */ }
+        else if (detected && (seg = valid(type, detected[type], dur))) source = 'detected';
         else if (cfg.template && template && template[type]) {
           const t = template[type];
           if (type !== 'prolog' || t.introEnd == null || (intro && Math.abs(intro.end - t.introEnd) <= 1.5)) seg = valid(type, fromTemplate(t, dur), dur);

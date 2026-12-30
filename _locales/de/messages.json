@@ -367,5 +367,41 @@
   },
   "moreHead": {
     "message": "Weitere Abschnitte (AniSkip und Anime Skip)"
+  },
+  "srcDetected": {
+    "message": "Am Ton erkannt"
+  },
+  "detect": {
+    "message": "Fehlende Zeiten erkennen ($1 Folgen)"
+  },
+  "detectNeedsTwo": {
+    "message": "Zum Vergleichen braucht es mindestens zwei Folgen."
+  },
+  "detectOpened": {
+    "message": "Weiter geht es im neuen Tab. Gefundene Zeiten erscheinen hier von selbst."
+  },
+  "detectTitle": {
+    "message": "Vor- und Abspann erkennen: $1"
+  },
+  "detectIntro": {
+    "message": "$1 Folgen werden stumm und im Schnelldurchlauf abgespielt und am Ton verglichen. Das dauert ungefähr $2 Minuten. Lass diesen Tab offen und schau solange nicht woanders auf Crunchyroll. Dein Fortschritt bleibt unverändert."
+  },
+  "detectStart": {
+    "message": "Starten"
+  },
+  "cancel": {
+    "message": "Abbrechen"
+  },
+  "detectWorking": {
+    "message": "Folge $1 von $2: $3"
+  },
+  "detectDone": {
+    "message": "Fertig"
+  },
+  "detectResult": {
+    "message": "Zeiten für $1 von $2 Folgen gefunden."
+  },
+  "detectFailed": {
+    "message": "$1 ließen sich nicht abspielen ($2)."
   }
 }

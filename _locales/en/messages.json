@@ -367,5 +367,41 @@
   },
   "moreHead": {
     "message": "More sections (AniSkip and Anime Skip)"
+  },
+  "srcDetected": {
+    "message": "Detected by sound"
+  },
+  "detect": {
+    "message": "Detect missing times ($1 episodes)"
+  },
+  "detectNeedsTwo": {
+    "message": "At least two episodes are needed to compare."
+  },
+  "detectOpened": {
+    "message": "Continue in the new tab. Times found appear here by themselves."
+  },
+  "detectTitle": {
+    "message": "Detect openings and endings: $1"
+  },
+  "detectIntro": {
+    "message": "$1 episodes are played fast and silently and compared by their sound. That takes about $2 minutes. Keep this tab open and do not watch Crunchyroll elsewhere meanwhile. Your watch progress does not change."
+  },
+  "detectStart": {
+    "message": "Start"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "detectWorking": {
+    "message": "Episode $1 of $2: $3"
+  },
+  "detectDone": {
+    "message": "Finished"
+  },
+  "detectResult": {
+    "message": "Times found for $1 of $2 episodes."
+  },
+  "detectFailed": {
+    "message": "$1 could not be played ($2)."
   }
 }

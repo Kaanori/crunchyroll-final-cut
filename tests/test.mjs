@@ -114,3 +114,27 @@ test('more sections', () => {
   assert.deepEqual(run({ titleCard: true, transition: true, mixedCredits: true }), [[['branding@0', 0, 5], ['intro+titleCard@150', 60, 155], ['transition@700', 700, 706]], true]);
   assert.deepEqual(run({ external: false }), [[], false]);
 });
+
+import '../detect.js';
+const D = globalThis.FCDetect;
+test('the same song is found at different positions', () => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const sound = (sec) => Array.from({ length: sec / D.BIN }, () => Array.from({ length: D.BANDS }, () => -60 + 30 * rnd()));
+  const noisy = (rows) => rows.map((r) => r.map((x) => x + 14 * (rnd() - 0.5)));
+  const song = sound(90), at = [41, 0, 213.5, 81], eps = at.map((t) => { const r = sound(390); r.splice(t / D.BIN, song.length, ...noisy(song)); return D.normalise({ ...r }); });
+  for (const [i, t] of at.entries()) {
+    const seg = D.decide(eps.map((e, k) => (k === i ? null : D.match(eps[i], e, 30))));
+    assert.ok(Math.abs(seg.start - t) <= 1 && Math.abs(seg.end - t - 90) <= 1, JSON.stringify([t, seg]));
+  }
+  // The other episode's known times give the exact edges
+  assert.deepEqual(D.decide([{ ...D.match(eps[0], eps[3], 30), known: { start: 81, end: 171 } }]), { start: 41, end: 131, votes: 1 });
+  assert.equal(D.match(D.normalise({ ...sound(390) }), D.normalise({ ...sound(390) }), 30), null, 'nothing in common');
+  const quiet = () => D.normalise({ ...Array.from({ length: 800 }, () => new Array(D.BANDS).fill(-100)) });
+  assert.equal(D.match(quiet(), quiet(), 30), null, 'silence is not a song');
+});
+test('detected times only fill gaps', () => {
+  const cfg = FC.config({}), detected = { intro: { start: 41, end: 131 } };
+  assert.equal(FC.resolve({ site: {}, detected, dur: 1431, cfg }).intro.source, 'detected');
+  assert.equal(FC.resolve({ site: { intro: { start: 0, end: 90 } }, detected, dur: 1431, cfg }).intro.source, 'site');
+});

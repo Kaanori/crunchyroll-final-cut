@@ -168,7 +168,8 @@
 
   function makeEpisode(id) {
     const e = { id, since: performance.now(), site: {}, get manual() { return manuals.get(id) || null; }, template: null, series: null, loaded: false, done: new Set(), advanced: false, played: 0 };
-    e.ready = Promise.all([siteTimes(id), get('ep:' + id)]).then(([site, manual]) => {
+    e.ready = Promise.all([siteTimes(id), get('ep:' + id), get('det:' + id)]).then(([site, manual, detected]) => {
+      e.detected = detected || null;
       if (manual) manuals.set(id, manual);
       e.site = site; e.loaded = true;
       log('episode', id, 'times:', JSON.stringify(site), 'manual:', JSON.stringify(e.manual));
@@ -196,7 +197,7 @@
   const isFirst = () => ses.get('run')?.first === ep.id;
 
   function plan(e = ep, dur = video.duration, firstEp = isFirst()) {
-    const res = FC.resolve({ manual: e.manual, shared: sharedTimes(e.series || ep?.series, e.id), site: e.site, external: e.external, externalFirst: !!e.choice, template: e.template, pattern: FC.findPattern(stats.get(e.series || ep?.series)), dur, cfg });
+    const res = FC.resolve({ manual: e.manual, shared: sharedTimes(e.series || ep?.series, e.id), site: e.site, external: e.external, externalFirst: !!e.choice, detected: e.detected, template: e.template, pattern: FC.findPattern(stats.get(e.series || ep?.series)), dur, cfg });
     return { res, head: FC.headSegments(res, cfg, firstEp), tail: FC.tailPlan(res, cfg, dur, !!nextTarget()) };
   }
 
@@ -651,7 +652,7 @@
 
   // ---------------- Edit window ----------------
   const LABEL = Object.fromEntries(FC.TYPES.map((t) => [t, T(t)]));
-  const SOURCE = { manual: T('srcManual'), shared: T('srcShared'), site: T('srcSite'), aniskip: 'AniSkip', animeskip: 'Anime Skip', template: T('srcTemplate'), pattern: T('srcPattern'), none: T('srcNone') };
+  const SOURCE = { manual: T('srcManual'), shared: T('srcShared'), site: T('srcSite'), aniskip: 'AniSkip', animeskip: 'Anime Skip', detected: T('srcDetected'), template: T('srcTemplate'), pattern: T('srcPattern'), none: T('srcNone') };
   const panel = layer('right:16px;top:16px;background:transparent;');
   const root = panel.attachShadow({ mode: 'open' });
   let panelOpen = false;
@@ -832,7 +833,8 @@
     if (area === 'local') for (const [k, c] of Object.entries(ch)) if (k.startsWith('src:')) {
       choices.set(k.slice(4), c.newValue || null);
       if (ep?.series === k.slice(4)) { dropStandby(); askExternal(ep, deck); renderPanel(); }
-    } else if (k.startsWith('ep:')) { if (c.newValue) manuals.set(k.slice(3), c.newValue); else manuals.delete(k.slice(3)); }
+    } else if (k.startsWith('det:')) { if (ep?.id === k.slice(4)) { ep.detected = c.newValue || null; renderPanel(); } }
+    else if (k.startsWith('ep:')) { if (c.newValue) manuals.set(k.slice(3), c.newValue); else manuals.delete(k.slice(3)); }
   });
   api.runtime.onMessage.addListener((m, _s, reply) => {
     if (m?.type === 'panel') reply({ ok: openPanel() });
