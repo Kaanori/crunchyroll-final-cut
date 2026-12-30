@@ -89,11 +89,10 @@
         }
       };
       const parts = D.parts(v.duration), want = ['intro', 'credits'].filter((k) => item[k]), out = {};
-      for (const [i, k] of want.entries()) {
-        const [from, to] = parts[k];
+      const play = async (from, to, into, tell) => {
         rec = null; v.playbackRate = 1; v.currentTime = from;
         await until(() => { if (v.paused) v.play().catch(() => {}); if (!v.seeking && Math.abs(v.currentTime - from) > 20) v.currentTime = from; return !v.seeking && v.readyState >= 3 && Math.abs(v.currentTime - from) <= 20; }, 45000, 'seek');
-        const mine = rec = {};
+        rec = into;
         let pos = v.currentTime, moved = Date.now();
         while (v.currentTime < to && !v.ended) {
           if (cancelled) throw new Error('cancelled');
@@ -103,10 +102,21 @@
           if (v.paused) v.play().catch(() => {});
           if (v.currentTime > pos + 0.2) { pos = v.currentTime; moved = Date.now(); }
           if (Date.now() - moved > 25000) throw new Error('stalled');
-          onProgress((i + (v.currentTime - from) / (to - from)) / want.length);
-          await sleep(150);
+          tell?.(v.currentTime);
+          await sleep(100);
         }
         rec = null;
+      };
+      for (const [i, k] of want.entries()) {
+        const [from, to] = parts[k], mine = {};
+        await play(from, to, mine, (t) => onProgress((i + (t - from) / (to - from)) / want.length));
+        // Hiccups leave holes: listen to those again
+        for (let round = 0; round < 2; round++) {
+          const holes = [];
+          for (let s = Math.ceil(from / D.BIN), a = s; s <= to / D.BIN; s++) if (mine[s]) { if (s - a >= 6) holes.push([a, s]); a = s + 1; }
+          holes.sort((x, y) => y[1] - y[0] - (x[1] - x[0]));
+          for (const [a, b] of holes.slice(0, 8)) await play(Math.max(0, a * D.BIN - 1), b * D.BIN, mine);
+        }
         const n = D.normalise(Object.fromEntries(Object.entries(mine).map(([s, r]) => [s, r.x.map((x) => x / r.n)])));
         if (n.rows.filter(Boolean).length * D.BIN < (to - from) * 0.3) throw new Error('no sound');
         out[k] = n;
