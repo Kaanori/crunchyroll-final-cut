@@ -16,6 +16,7 @@ episode without a visible break.
   a fixed prologue that plays before the opening in many episodes of a series.
 - **Times can be edited** for one episode or for a whole anime in advance.
 - **Shared times:** corrections made by others are loaded automatically.
+- **Fills gaps** with times from the community databases AniSkip and Anime Skip.
 - **Highest quality:** pins the best available resolution instead of "auto".
 - **Sharpening filter** from 0 to 300 %, with a before/after preview.
 
@@ -51,6 +52,27 @@ To contribute, click "Share my times" in the episode table. This opens a prefill
 GitHub issue, so you need a GitHub account. Nothing is sent before you submit it.
 Submissions are checked automatically and added once they are accepted.
 
+## AniSkip and Anime Skip
+
+If Crunchyroll and the shared times lack the opening or the ending, the extension
+asks two community databases and combines their answers:
+
+- [AniSkip](https://github.com/aniskip) works right away.
+- [Anime Skip](https://anime-skip.com) needs a free client ID. Create one in your
+  account there and enter it in the extension menu.
+
+The right season and episode are found through the broadcast date and the schedule
+on [AniList](https://anilist.co). Times are only used if they fit the video: they
+are compared with Crunchyroll's own times where possible, and shifted if that
+release was cut differently. If both databases disagree, neither is used.
+Openings and endings with story underneath ("mixed") are not skipped.
+
+Neither project states a licence for its data, so nothing is copied into this
+repository. Please contribute times there, too.
+
+If AniSkip does not answer, check whether a DNS blocker such as Pi-hole blocks
+`api.aniskip.com`.
+
 ## Sharpness preview
 
 ![Before and after comparison](docs/preview.png)
@@ -84,7 +106,8 @@ The filter emphasises edges. It is not AI upscaling and does not add new detail.
 
 No tracking and no own server. Settings and times are stored in your browser. The
 extension requests skip times from Crunchyroll and shared times from GitHub, so
-GitHub sees which anime's file is requested.
+GitHub sees which anime's file is requested. Only when times are missing, the extension also
+asks AniList, AniSkip and Anime Skip about that anime. You can turn both off.
 
 ## Development
 

@@ -18,6 +18,7 @@
     maxQuality: true,     // pin the highest resolution
     preload: true,        // seamless: preload the next entry point in a second player
     community: true,      // use shared times from the GitHub repository
+    external: true,       // ask AniSkip / Anime Skip when times are missing
     template: true,       // use the series template when Crunchyroll has no times
     fadeMs: 350,
     sceneMin: 40,         // anything after the ending from this length on is a scene, not a preview
@@ -61,7 +62,7 @@
     return t.fromEnd ? { start: dur - t.start, end: dur - t.end } : { start: t.start, end: t.end };
   }
 
-  // Priority: set by hand > shared > Crunchyroll > series template > series pattern
+  // Priority: set by hand > shared > Crunchyroll > AniSkip/Anime Skip > series template > series pattern
   // Pattern of a series: if the opening starts at the same second in many episodes,
   // the same prologue plays before it each time. stats = { episodeId: [openingStart, openingEnd] }
   function findPattern(stats) {
@@ -75,7 +76,7 @@
     return best && best.n >= Math.max(4, all.length * 0.2) ? best : null;
   }
 
-  function resolve({ manual, shared, site, template, pattern, dur, cfg }) {
+  function resolve({ manual, shared, site, external, template, pattern, dur, cfg }) {
     const out = {};
     const intro = valid('intro', site && site.intro, dur);
     for (const type of TYPES) {
@@ -89,6 +90,7 @@
       } else {
         seg = valid(type, site && site[type], dur);
         if (seg) source = 'site';
+        else if (cfg.external && external && (seg = valid(type, external[type], dur))) source = 'external';
         else if (cfg.template && template && template[type]) {
           const t = template[type];
           if (type !== 'prolog' || t.introEnd == null || (intro && Math.abs(intro.end - t.introEnd) <= 1.5)) seg = valid(type, fromTemplate(t, dur), dur);

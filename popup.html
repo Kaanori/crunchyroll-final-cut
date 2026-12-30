@@ -8,6 +8,8 @@ label{display:flex;justify-content:space-between;align-items:center;gap:12px;pad
 input[type=checkbox]{width:18px;height:18px;accent-color:#ff9a4d;flex:none}
 input[type=range]{width:100%;margin:0 0 6px;accent-color:#ff9a4d}
 output{color:#b4b8c0;font-variant-numeric:tabular-nums}
+input[type=text]{width:100%;background:#0d0f12;color:#fff;border:1px solid #454b55;border-radius:6px;padding:7px 8px;font:inherit}
+.col{flex-direction:column;align-items:stretch;gap:5px}
 input[type=number]{width:72px;background:#0d0f12;color:#fff;border:1px solid #454b55;border-radius:6px;padding:6px;font:inherit}
 small a,.link{color:#ffb074}
 button{width:100%;margin-top:14px;background:#ff9a4d;color:#1a1005;border:0;border-radius:6px;padding:10px;font:inherit;font-weight:600;cursor:pointer}
@@ -27,6 +29,8 @@ dt{white-space:nowrap}dd{margin:0;color:#b4b8c0}
 <label><span data-i18n="preview"></span><input type="checkbox" data-k="preview"></label>
 <label><span data-i18n="showFirst"></span><input type="checkbox" data-k="showFirst"></label>
 <label><span data-i18n="community"></span><input type="checkbox" data-k="community"></label>
+<label><span data-i18n="external"></span><input type="checkbox" data-k="external"></label>
+<label class="col"><span data-i18n="animeSkipId"></span><input type="text" id="asid" autocomplete="off" spellcheck="false" maxlength="80"></label><small data-i18n="animeSkipHelp"></small>
 <h2 data-i18n="switchHead"></h2>
 <label><span data-i18n="autoNext"></span><input type="checkbox" data-k="autoNext"></label>
 <label><span data-i18n="preloadOpt"></span><input type="checkbox" data-k="preload"></label>

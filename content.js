@@ -86,6 +86,18 @@
     st[id] = [site.intro.start, site.intro.end];
     set('stat:' + series, st).catch(() => {});
   }
+  // Opening or ending unknown: ask the community databases once per episode
+  function askExternal(e, d) {
+    if (!cfg.external || e.asked || !e.loaded || !e.series || !(d.video?.duration >= MIN_DUR)) return e.externalReady || Promise.resolve();
+    const known = { ...e.site, ...(sharedTimes(e.series, e.id) || {}), ...(e.manual || {}) };
+    if ('intro' in known && 'credits' in known) { e.asked = true; return Promise.resolve(); }
+    const info = globalThis.FCExternal.pageInfo(d.doc, e.id);
+    if (!info) return Promise.resolve();         // the page has not caught up yet, try again later
+    e.asked = true;
+    e.externalReady = globalThis.FCExternal.load(e.series, info, e.site, d.video.duration).then((t) => { e.external = t; log('community times:', e.id, JSON.stringify(t)); if (ep === e) renderPanel(); });
+    return e.externalReady;
+  }
+
   // On a series page: look up the times of the listed episodes (each only once)
   const shared = new Map();     // shared times per series, see community.js
   const sharedFor = (series) => {
@@ -145,6 +157,7 @@
       get('sr:' + s).then((t) => { e.template = t || null; renderPanel(); });
     }
     if (ep.series && ep.loaded && !ep.learned) { ep.learned = true; const e = ep; learn(e.series, e.id, e.site).then(renderPanel); }
+    askExternal(ep, deck);
     const run = ses.get('run');
     if (!run || (s && run.series && run.series !== s)) ses.set('run', { series: s, first: ep.id });
     else if (s && !run.series) ses.set('run', { ...run, series: s });
@@ -152,7 +165,7 @@
   const isFirst = () => ses.get('run')?.first === ep.id;
 
   function plan(e = ep, dur = video.duration, firstEp = isFirst()) {
-    const res = FC.resolve({ manual: e.manual, shared: sharedTimes(e.series || ep?.series, e.id), site: e.site, template: e.template, pattern: FC.findPattern(stats.get(e.series || ep?.series)), dur, cfg });
+    const res = FC.resolve({ manual: e.manual, shared: sharedTimes(e.series || ep?.series, e.id), site: e.site, external: e.external, template: e.template, pattern: FC.findPattern(stats.get(e.series || ep?.series)), dur, cfg });
     return { res, head: FC.headSegments(res, cfg, firstEp), tail: FC.tailPlan(res, cfg, dur, !!nextTarget()) };
   }
 
@@ -477,6 +490,8 @@
         if (!(v.duration >= MIN_DUR)) { if (v.paused && now - lastPlay > 1500) { lastPlay = now; v.play().catch(() => {}); } continue; }
         if (s.target === null) {
           s.ep.series = ep.series; s.ep.template = ep.template;
+          if (!s.ep.asked && now - s.born < 12000) { askExternal(s.ep, d); if (!s.ep.asked) continue; }
+          if (s.ep.externalReady) await Promise.race([s.ep.externalReady, sleep(5000)]);
           const { head } = plan(s.ep, v.duration, false);
           s.target = FC.startPoint(head);
           if (s.target > 0) for (const t of head[0].type.split('+')) s.ep.done.add(t);
@@ -604,7 +619,7 @@
 
   // ---------------- Edit window ----------------
   const LABEL = Object.fromEntries(FC.TYPES.map((t) => [t, T(t)]));
-  const SOURCE = { manual: T('srcManual'), shared: T('srcShared'), site: T('srcSite'), template: T('srcTemplate'), pattern: T('srcPattern'), none: T('srcNone') };
+  const SOURCE = { manual: T('srcManual'), shared: T('srcShared'), site: T('srcSite'), external: T('srcExternal'), template: T('srcTemplate'), pattern: T('srcPattern'), none: T('srcNone') };
   const panel = layer('right:16px;top:16px;background:transparent;');
   const root = panel.attachShadow({ mode: 'open' });
   let panelOpen = false;

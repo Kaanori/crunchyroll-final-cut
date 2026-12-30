@@ -19,8 +19,9 @@
   const ids = Object.keys(list.episodes);
   if (!ids.length) { $('help').textContent = T('noEpisodes'); document.querySelector('.wrap').hidden = true; return; }
 
-  const manual = new Map(), site = new Map();
+  const manual = new Map(), site = new Map(), external = new Map();
   for (const id of ids) manual.set(id, (await get('ep:' + id)) || {});
+  for (const id of ids) external.set(id, (await get('ext:' + id))?.times);
   let shared = await S.load(series);
 
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -77,16 +78,16 @@
     paint(id);
   }
   function paint(id) {
-    const m = manual.get(id);
+    const m = manual.get(id), ext = external.get(id) || {};
     for (const t of FC.TYPES) {
       const f = fields.get(id + t);
       if (!f) continue;
-      const mine = t in m, auto = shared[id] && t in shared[id] ? shared[id][t] : site.get(id)?.[t];
+      const mine = t in m, auto = shared[id] && t in shared[id] ? shared[id][t] : site.get(id)?.[t] ?? ext[t];
       if (document.activeElement !== f || !f.classList.contains('bad')) f.value = mine ? FC.fmtRange(m[t]) || T('off') : '';
       f.classList.toggle('mine', mine);
       f.classList.remove('bad');
       f.placeholder = auto ? FC.fmtRange(auto) : auto === null ? T('off') : '–';
-      f.title = mine ? T('srcManual') : shared[id] && t in shared[id] ? T('srcShared') : auto ? T('srcSite') : T('srcNone');
+      f.title = mine ? T('srcManual') : shared[id] && t in shared[id] ? T('srcShared') : auto ? T(site.get(id)?.[t] ? 'srcSite' : 'srcExternal') : T('srcNone');
     }
   }
 

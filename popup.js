@@ -40,3 +40,8 @@ document.getElementById('all').addEventListener('click', async () => {
   } catch { /* not a Crunchyroll tab */ }
   document.getElementById('msg').textContent = T('openSeriesFirst');
 });
+(async () => {
+  const id = document.getElementById('asid');
+  id.value = (await api.storage.local.get('animeSkipId')).animeSkipId || '';
+  id.addEventListener('change', () => { id.value = id.value.trim(); api.storage.local.set({ animeSkipId: id.value }); });
+})();

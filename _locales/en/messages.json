@@ -301,5 +301,17 @@
   },
   "openSeriesFirst": {
     "message": "Open a series or an episode on Crunchyroll first."
+  },
+  "srcExternal": {
+    "message": "AniSkip / Anime Skip"
+  },
+  "external": {
+    "message": "Ask AniSkip and Anime Skip for missing times"
+  },
+  "animeSkipId": {
+    "message": "Anime Skip client ID (optional)"
+  },
+  "animeSkipHelp": {
+    "message": "Create it for free in your account on anime-skip.com. Without it only AniSkip is used."
   }
 }

@@ -45,3 +45,38 @@ test('bad submissions are rejected', () => {
   for (const bad of ['', '```json\n{\n```', b({ series: '../../x', episodes: {} }), b({ series: 'G79H23Z8P', episodes: { '__proto__x': {} } }),
     b({ series: 'G79H23Z8P', episodes: { G4VUQVQ8W: { intro: ['a', 2] } } }), b({ series: 'G79H23Z8P', episodes: { G4VUQVQ8W: { evil: [1, 9] } } })]) assert.throws(() => parse(bad));
 });
+
+import '../external.js';
+const X = globalThis.FCExternal;
+const nodes = (first, n) => Array.from({ length: n }, (_, i) => ({ episode: i + 1, airingAt: Date.parse(first) / 1000 + i * 604800 }));
+const media = [
+  { id: 151970, idMal: 52347, format: 'TV', episodes: 25, title: { romaji: 'Shangri-La Frontier' }, airingSchedule: { nodes: nodes('2023-10-01T08:00Z', 25) } },
+  { id: 176508, idMal: 58572, format: 'TV', episodes: 25, title: { romaji: 'Shangri-La Frontier 2nd Season' }, airingSchedule: { nodes: nodes('2024-10-13T08:00Z', 25) } },
+  { id: 1, idMal: 9, format: 'TV', episodes: 12, title: { romaji: 'Something else' }, airingSchedule: { nodes: nodes('2023-10-01T09:00Z', 12) } }];
+test('episode is found by broadcast date, across seasons', () => {
+  const f = (date, number) => X.pickAnime(media, { title: 'Shangri-La Frontier', date: Date.parse(date), number });
+  assert.deepEqual([f('2023-12-17', 12).mal, f('2023-12-17', 12).number], [52347, 12]);
+  assert.deepEqual([f('2024-10-20', 27).mal, f('2024-10-20', 27).number], [58572, 2]);
+  assert.equal(f('2020-01-01', 1), null);
+});
+// Real answer for episode 5; Crunchyroll says 41-131 and 1332-1422
+const five = X.fromAniSkip({ results: [{ interval: { startTime: 42.186, endTime: 132.143 }, skipType: 'op', episodeLength: 1604.71 }, { interval: { startTime: 1333.375, endTime: 1422.125 }, skipType: 'ed', episodeLength: 1603.94 }, { interval: { startTime: 1, endTime: 30 }, skipType: 'mixed-op' }] });
+test('times are fitted to this release', () => {
+  assert.ok(Math.abs(X.fit(five, { intro: { start: 41 } }, 1431) + 1.186) < 0.01);
+  assert.equal(X.fit(five, { intro: { start: 41 }, credits: { start: 1300 } }, 1431), null);
+  assert.equal(X.fit(five, {}, 1431), null, 'different length, nothing to compare');
+  assert.equal(X.fit(five, {}, 1604), 0);
+  assert.equal(X.fit(five, {}, 1431, true), 0, 'proven by another episode');
+});
+test('Anime Skip points become sections, episode found by address', () => {
+  const eps = [{ number: '22', season: '1', baseDuration: 1520.3, timestamps: [{ at: 42, type: { name: 'Intro' } }, { at: 1, type: { name: 'Recap' } }, { at: 131, type: { name: 'Must Watch' } }, { at: 1317, type: { name: 'Credits' } }, { at: 1407, type: { name: 'Canon' } }], urls: [{ url: 'https://www.crunchyroll.com/watch/GG1U2NZ45/the-walking-air-purifier' }] }];
+  const e = X.pickEpisode(eps, { id: 'GX9UQWWKD', slug: 'the-walking-air-purifier', number: 22 }, { number: 22 });
+  assert.deepEqual(X.fromAnimeSkip(e).times, { recap: { start: 1, end: 42 }, intro: { start: 42, end: 131 }, credits: { start: 1317, end: 1407 } });
+  assert.equal(X.pickEpisode(eps, { id: 'GXXXXXXXX', slug: 'other', number: 3 }, { number: 3 }), null);
+});
+test('merging', () => {
+  const a = { intro: { start: 41, end: 131 } };
+  assert.deepEqual(X.merge(a, { intro: { start: 42, end: 131 }, credits: { start: 1317, end: 1407 } }), { ...a, credits: { start: 1317, end: 1407 } });
+  assert.deepEqual(X.merge(a, { intro: { start: 90, end: 180 } }), {});
+  assert.deepEqual(X.merge(null, a), a);
+});
