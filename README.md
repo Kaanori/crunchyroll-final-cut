@@ -61,11 +61,25 @@ asks two community databases and combines their answers:
 - [Anime Skip](https://anime-skip.com) needs a free client ID. Create one in your
   account there and enter it in the extension menu.
 
+**Choosing and comparing.** "All episodes of this anime" shows the times of
+Crunchyroll, AniSkip and Anime Skip below each other. Click one to use it for that
+episode, or pick a database for the whole anime at the top. A chosen database comes
+before Crunchyroll's times; your own and shared times still come first.
+
+**Automatic.** Crunchyroll's times are used and gaps are filled. If both databases
+know a section, the one with more episodes of that anime wins. AniSkip has ratings:
+its server returns the best rated entry first, but does not say how many votes it
+has. Anime Skip has no ratings.
+
 The right season and episode are found through the broadcast date and the schedule
 on [AniList](https://anilist.co). Times are only used if they fit the video: they
 are compared with Crunchyroll's own times where possible, and shifted if that
-release was cut differently. If both databases disagree, neither is used.
-Openings and endings with story underneath ("mixed") are not skipped.
+release was cut differently.
+**More sections.** The databases also know studio logos, title cards, transitions
+around ad breaks, filler scenes, and openings or endings with story underneath.
+Each can be switched on in the menu; only studio logos are on by default. Apart
+from the mixed openings and endings they come from Anime Skip and need the client
+ID. Sections marked "Must Watch", "Canon" or "Unknown" are never skipped.
 
 Neither project states a licence for its data, so nothing is copied into this
 repository. Please contribute times there, too.
@@ -106,8 +120,8 @@ The filter emphasises edges. It is not AI upscaling and does not add new detail.
 
 No tracking and no own server. Settings and times are stored in your browser. The
 extension requests skip times from Crunchyroll and shared times from GitHub, so
-GitHub sees which anime's file is requested. Only when times are missing, the extension also
-asks AniList, AniSkip and Anime Skip about that anime. You can turn both off.
+GitHub sees which anime's file is requested. When times are missing, when you compare or choose a
+database, or when Anime Skip looks for more sections, the extension also asks AniList, AniSkip and Anime Skip about that anime. You can turn both off.
 
 ## Development
 

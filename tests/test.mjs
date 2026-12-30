@@ -62,7 +62,8 @@ test('episode is found by broadcast date, across seasons', () => {
 // Real answer for episode 5; Crunchyroll says 41-131 and 1332-1422
 const five = X.fromAniSkip({ results: [{ interval: { startTime: 42.186, endTime: 132.143 }, skipType: 'op', episodeLength: 1604.71 }, { interval: { startTime: 1333.375, endTime: 1422.125 }, skipType: 'ed', episodeLength: 1603.94 }, { interval: { startTime: 1, endTime: 30 }, skipType: 'mixed-op' }] });
 test('times are fitted to this release', () => {
-  assert.ok(Math.abs(X.fit(five, { intro: { start: 41 } }, 1431) + 1.186) < 0.01);
+  assert.equal(X.fit(five, { intro: { start: 41 } }, 1431), 0, 'rounding only');
+  assert.ok(Math.abs(X.fit(five, { intro: { start: 36 } }, 1431) + 6.186) < 0.01, 'cut differently');
   assert.equal(X.fit(five, { intro: { start: 41 }, credits: { start: 1300 } }, 1431), null);
   assert.equal(X.fit(five, {}, 1431), null, 'different length, nothing to compare');
   assert.equal(X.fit(five, {}, 1604), 0);
@@ -74,9 +75,30 @@ test('Anime Skip points become sections, episode found by address', () => {
   assert.deepEqual(X.fromAnimeSkip(e).times, { recap: { start: 1, end: 42 }, intro: { start: 42, end: 131 }, credits: { start: 1317, end: 1407 } });
   assert.equal(X.pickEpisode(eps, { id: 'GXXXXXXXX', slug: 'other', number: 3 }, { number: 3 }), null);
 });
-test('merging', () => {
-  const a = { intro: { start: 41, end: 131 } };
-  assert.deepEqual(X.merge(a, { intro: { start: 42, end: 131 }, credits: { start: 1317, end: 1407 } }), { ...a, credits: { start: 1317, end: 1407 } });
-  assert.deepEqual(X.merge(a, { intro: { start: 90, end: 180 } }), {});
-  assert.deepEqual(X.merge(null, a), a);
+test('chosen database first, otherwise the larger one', () => {
+  const by = { aniskip: { intro: { start: 41, end: 131 } }, animeskip: { intro: { start: 90, end: 180 }, credits: { start: 1317, end: 1407 } } };
+  assert.deepEqual(X.order(null, { aniskip: 25, animeskip: 7 }), ['aniskip', 'animeskip']);
+  assert.deepEqual(X.order(null, { aniskip: 3, animeskip: 7 }), ['animeskip', 'aniskip']);
+  assert.deepEqual(X.order('animeskip', { aniskip: 25 }), ['animeskip', 'aniskip']);
+  const m = X.merge(by, X.order(null, {}));
+  assert.deepEqual([m.intro.start, m.intro.db, m.credits.db], [41, 'aniskip', 'animeskip']);
+  assert.equal(X.merge(by, X.order('animeskip')).intro.start, 90);
+  const cfg = FC.config({}), base = { manual: null, shared: null, site: { intro: { start: 40, end: 130 } }, external: m, dur: 1431, cfg };
+  assert.equal(FC.resolve(base).intro.source, 'site');
+  assert.equal(FC.resolve(base).credits.source, 'animeskip');
+  assert.equal(FC.resolve({ ...base, externalFirst: true }).intro.source, 'aniskip');
+});
+test('episodes are sorted', () => {
+  const list = { title: 'x', episodes: { GC: 'E21 - c', GA: 'E5 - a', GB: 'E14.5 - b', GD: 'S1 E1 - d' } };
+  assert.deepEqual(X.sortEpisodes(list), ['GD', 'GA', 'GB', 'GC']);
+  const two = { episodes: { A: 'E1 - s2', B: 'E2 - s1', C: 'E1 - s1' }, meta: { A: { date: 30 }, B: { date: 20 }, C: { date: 10 } } };
+  assert.deepEqual(X.sortEpisodes(two), ['C', 'B', 'A']);
+});
+test('more sections', () => {
+  const f = X.fromAnimeSkip({ baseDuration: 1500, timestamps: [[0, 'Branding'], [5, 'Canon'], [60, 'Intro'], [150, 'Title Card'], [155, 'Must Watch'], [700, 'Transition'], [706, 'Canon'], [1300, 'Mixed Credits']].map(([at, name]) => ({ at, type: { name } })) });
+  assert.deepEqual(f.extras.map((x) => x.kind), ['branding', 'titleCard', 'transition', 'mixedCredits']);
+  const ext = { ...f.times, extras: f.extras }, run = (c) => { const cfg = FC.config(c), r = FC.resolve({ site: {}, external: ext, dur: 1500, cfg }); return [FC.headSegments(r, cfg, false).map((s) => [s.type, s.start, s.end]), !!r.credits.seg]; };
+  assert.deepEqual(run({}), [[['branding@0', 0, 5], ['intro', 60, 150]], false]);
+  assert.deepEqual(run({ titleCard: true, transition: true, mixedCredits: true }), [[['branding@0', 0, 5], ['intro+titleCard@150', 60, 155], ['transition@700', 700, 706]], true]);
+  assert.deepEqual(run({ external: false }), [[], false]);
 });

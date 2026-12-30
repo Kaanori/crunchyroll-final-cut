@@ -1,8 +1,8 @@
 (async () => {
   'use strict';
   const api = globalThis.browser ?? globalThis.chrome;
-  const FC = globalThis.FC, S = globalThis.FCShared;
-  const T = (key, arg) => api.i18n.getMessage(key, arg === undefined ? undefined : String(arg)) || key;
+  const FC = globalThis.FC, S = globalThis.FCShared, X = globalThis.FCExternal;
+  const T = (key, arg) => api.i18n.getMessage(key, arg === undefined ? undefined : [].concat(arg).map(String)) || key;
   const $ = (id) => document.getElementById(id);
   const series = new URLSearchParams(location.search).get('id') || '';
   if (!S.isId(series)) return;
@@ -16,16 +16,17 @@
   $('help').textContent = T('seriesHelp');
   $('share').textContent = T('share'); $('reload').textContent = T('reloadShared');
 
-  const ids = Object.keys(list.episodes);
+  const ids = X.sortEpisodes(list);
   if (!ids.length) { $('help').textContent = T('noEpisodes'); document.querySelector('.wrap').hidden = true; return; }
 
-  const manual = new Map(), site = new Map(), external = new Map();
+  const manual = new Map(), site = new Map(), external = new Map(), extras = new Map();
   for (const id of ids) manual.set(id, (await get('ep:' + id)) || {});
-  for (const id of ids) external.set(id, (await get('ext:' + id))?.times);
+  const cfg = FC.config(await get('cfg'));
+  let choice = (await get('src:' + series)) || null, count = {}, ranking = X.order(choice, null);
   let shared = await S.load(series);
 
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-  $('head').append(el('th', { textContent: '' }), el('th', { textContent: T('episode') }), ...FC.TYPES.map((t) => el('th', { textContent: T(t) })));
+  $('head').append(el('th', { textContent: '' }), el('th', { textContent: T('episode') }), ...FC.TYPES.map((t) => el('th', { textContent: T(t) })), el('th', { textContent: T('more') }));
 
   const checks = new Map(), fields = new Map();
   const field = (label) => el('input', { type: 'text', spellcheck: false, ariaLabel: label });
@@ -47,6 +48,7 @@
     };
     bulk.append(el('td', {}, f));
   }
+  bulk.append(el('td'));
   $('rows').append(bulk);
 
   for (const id of ids) {
@@ -63,8 +65,11 @@
         await store(id, t, v);
         say(T('savedFor', list.episodes[id]));
       };
-      tr.append(el('td', {}, f));
+      tr.append(el('td', {}, f, el('div', { className: 'cmp' })));
     }
+    const more = el('td', { className: 'more' });
+    fields.set(id + 'more', more);
+    tr.append(more);
     $('rows').append(tr);
     paint(id);
   }
@@ -78,16 +83,26 @@
     paint(id);
   }
   function paint(id) {
-    const m = manual.get(id), ext = external.get(id) || {};
+    const m = manual.get(id), by = external.get(id) || {}, ext = X.merge(by, ranking);
+    fields.get(id + 'more')?.replaceChildren(...X.mergeExtras(extras.get(id), ranking).map((x) => el('div', { textContent: `${T(x.kind)} ${FC.fmtRange(x)}`, title: X.NAMES[x.db] + (cfg[x.kind] ? '' : ': ' + T('off')), className: cfg[x.kind] ? '' : 'off' })));
     for (const t of FC.TYPES) {
       const f = fields.get(id + t);
       if (!f) continue;
-      const mine = t in m, auto = shared[id] && t in shared[id] ? shared[id][t] : site.get(id)?.[t] ?? ext[t];
+      const mine = t in m, auto = shared[id] && t in shared[id] ? shared[id][t] : choice && ext[t] ? ext[t] : site.get(id)?.[t] ?? ext[t];
       if (document.activeElement !== f || !f.classList.contains('bad')) f.value = mine ? FC.fmtRange(m[t]) || T('off') : '';
       f.classList.toggle('mine', mine);
       f.classList.remove('bad');
       f.placeholder = auto ? FC.fmtRange(auto) : auto === null ? T('off') : '–';
-      f.title = mine ? T('srcManual') : shared[id] && t in shared[id] ? T('srcShared') : auto ? T(site.get(id)?.[t] ? 'srcSite' : 'srcExternal') : T('srcNone');
+      f.title = mine ? T('srcManual') : shared[id] && t in shared[id] ? T('srcShared') : auto ? auto.db ? X.NAMES[auto.db] : T('srcSite') : T('srcNone');
+      // The same section in every source; a click takes that one over
+      const all = [['site', site.get(id)?.[t]], ...X.DBS.map((d) => [d, by[d]?.[t]])].filter(([, s]) => s);
+      const box = f.parentElement.querySelector('.cmp');
+      box.replaceChildren(...(all.some(([d]) => d !== 'site') ? all : []).map(([d, s]) => {
+        const used = mine ? m[t] : auto;
+        const b = el('button', { type: 'button', className: used && Math.abs(used.start - s.start) < 0.05 && Math.abs(used.end - s.end) < 0.05 ? 'on' : '', textContent: (X.NAMES[d] || 'Crunchyroll') + ' ' + FC.fmtRange(s), title: T('takeOver') });
+        b.onclick = async () => { await store(id, t, { start: s.start, end: s.end, ...(X.NAMES[d] ? { from: d } : {}) }); say(T('savedFor', list.episodes[id])); };
+        return b;
+      }));
     }
   }
 
@@ -102,6 +117,42 @@
     }
   }));
 
+  // AniSkip and Anime Skip: all episodes at once, to compare and to choose one for this anime
+  async function compare() {
+    const clientId = await get('animeSkipId');
+    $('bar').hidden = false;
+    $('srcLabel').textContent = T('chooseSource'); $('cmpLabel').textContent = T('compare');
+    $('cmp').onchange = () => document.body.classList.toggle('nocmp', !$('cmp').checked);
+    const options = () => {
+      ranking = X.order(choice, count);
+      $('src').replaceChildren(
+        el('option', { value: '', textContent: T('autoSource', X.NAMES[X.order(null, count)[0]]) }),
+        ...X.DBS.map((d) => el('option', { value: d, textContent: `${X.NAMES[d]} – ${T('coverage', [count[d] || 0, ids.length])}` })));
+      $('src').value = choice || '';
+      ids.forEach(paint);
+    };
+    $('src').onchange = async () => {
+      choice = $('src').value || null;
+      await api.storage.local.set({ ['src:' + series]: choice });
+      options();
+      say(T('sourceSaved', $('src').selectedOptions[0].textContent));
+    };
+    options();
+    let done = 0;
+    await X.pool(ids, async (id) => {
+      const { by, extras: ex } = await X.load(series, X.listInfo(list, id), site.get(id) || {}, 0);
+      external.set(id, by); extras.set(id, ex);
+      for (const d of X.DBS) if (by[d]) count[d] = (count[d] || 0) + 1;
+      $('state').textContent = T('comparing', [++done, ids.length]);
+      paint(id);
+    });
+    options();
+    const bad = X.DBS.filter((d) => X.problems[d]).map((d) => T('sourceFailed', X.NAMES[d]));
+    if (!clientId) bad.push(T('noClientId'));
+    $('state').textContent = bad.join(' ') || (ids.every((id) => list.meta?.[id]?.date) ? '' : T('openSeriesAgain'));
+  }
+  if (cfg.external) compare();
+
   $('reload').onclick = async () => {
     await api.storage.local.remove('shared:' + series);
     shared = await S.load(series);
@@ -110,7 +161,8 @@
   };
   $('share').onclick = async () => {
     const mine = {};
-    for (const id of ids) if (Object.keys(manual.get(id)).length) mine[id] = manual.get(id);
+    // Times taken over from another database stay private: it has no licence for passing them on
+    for (const id of ids) { const own = Object.entries(manual.get(id)).filter(([, s]) => !s?.from); if (own.length) mine[id] = Object.fromEntries(own); }
     if (!Object.keys(mine).length) return say(T('noTimes'));
     const s = S.submission(series, list.title, mine);
     if (s.copy) { try { await navigator.clipboard.writeText(s.text); say(T('copied')); } catch { return say(T('copyFailed')); } }

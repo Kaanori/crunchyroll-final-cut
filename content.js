@@ -86,15 +86,31 @@
     st[id] = [site.intro.start, site.intro.end];
     set('stat:' + series, st).catch(() => {});
   }
-  // Opening or ending unknown: ask the community databases once per episode
-  function askExternal(e, d) {
-    if (!cfg.external || e.asked || !e.loaded || !e.series || !(d.video?.duration >= MIN_DUR)) return e.externalReady || Promise.resolve();
+  // Community databases: asked when a time is missing or one of them was chosen for this anime
+  const choices = new Map();    // series -> 'aniskip' | 'animeskip' | null
+  const X = globalThis.FCExternal;
+  let hasClientId = false;
+  get('animeSkipId').then((v) => { hasClientId = !!v; });
+  function askExternal(e, d, compare) {
+    const none = e.externalReady || Promise.resolve();
+    if (!cfg.external || !e.loaded || !e.series || !(d.video?.duration >= MIN_DUR)) return none;
+    if (!choices.has(e.series)) { const s = e.series; return get('src:' + s).then((c) => { choices.set(s, c || null); }); }
+    const choice = choices.get(e.series);
+    if (e.asked && e.choice === choice && !(compare && !e.by)) return none;
+    e.choice = choice;
     const known = { ...e.site, ...(sharedTimes(e.series, e.id) || {}), ...(e.manual || {}) };
-    if ('intro' in known && 'credits' in known) { e.asked = true; return Promise.resolve(); }
-    const info = globalThis.FCExternal.pageInfo(d.doc, e.id);
-    if (!info) return Promise.resolve();         // the page has not caught up yet, try again later
+    const extras = hasClientId && FC.EXTRAS.some((k) => cfg[k]);
+    if (!choice && !compare && !extras && 'intro' in known && 'credits' in known) { e.asked = true; return none; }
+    const info = X.pageInfo(d.doc, e.id);
+    if (!info) return none;                      // the page has not caught up yet, try again later
     e.asked = true;
-    e.externalReady = globalThis.FCExternal.load(e.series, info, e.site, d.video.duration).then((t) => { e.external = t; log('community times:', e.id, JSON.stringify(t)); if (ep === e) renderPanel(); });
+    e.externalReady = (async () => {
+      const found = await X.load(e.series, info, e.site, d.video.duration);
+      e.by = found.by; e.extras = found.extras;
+      e.external = await X.choose(found, info, choice);
+      log('community times:', e.id, JSON.stringify(e.external));
+      if (ep === e) renderPanel();
+    })();
     return e.externalReady;
   }
 
@@ -109,17 +125,32 @@
 
   // Remember which episodes a series has, so they can all be edited in advance (series.html)
   let listedAt = 0;
+  // The card of an episode shows its broadcast date, written the way of the page's language
+  function cardDate(a, id) {
+    for (let c = a, i = 0; c && i < 9; c = c.parentElement, i++) {
+      if ([...c.querySelectorAll('a[href*="/watch/"]')].some((x) => pathId(x.getAttribute('href')) !== id)) return 0;
+      const m = [...c.querySelectorAll('*')].filter((x) => !x.children.length).map((x) => x.textContent.trim().match(/^(\d{1,2})([./-])(\d{1,2})\2(\d{4})$/)).find(Boolean);
+      if (!m) continue;
+      const us = m[2] === '/' && !/^\/[a-z]{2}(-[a-z0-9]+)?\//i.test(location.pathname);
+      const [d, mo] = us ? [+m[3], +m[1]] : [+m[1], +m[3]];
+      return mo <= 12 ? Date.UTC(+m[4], mo - 1, d) : 0;
+    }
+    return 0;
+  }
   async function listEpisodes(series) {
     if (performance.now() - listedAt < 2000) return;
     listedAt = performance.now();
-    const found = {};
+    const found = {}, meta = {};
+    const season = +(document.querySelector('[class*="seasons-select"]')?.textContent.match(/\d+/) || [])[0] || 0;
     for (const a of document.querySelectorAll('a[href*="/watch/"]')) {
       const id = pathId(a.getAttribute('href')), text = (a.getAttribute('title') || a.textContent || '').trim();
-      if (globalThis.FCShared.isId(id || '') && /^E[\d.]+\s*[-–]/i.test(text) && text.length > (found[id] || '').length) found[id] = text.slice(0, 120);
+      if (!globalThis.FCShared.isId(id || '') || !/^(S\d+\s*)?E[\d.]+\s*[-–]/i.test(text)) continue;
+      if (text.length > (found[id] || '').length) found[id] = text.slice(0, 120);
+      meta[id] = { slug: (a.pathname.match(/\/watch\/[^/]+\/([^/]+)/) || [])[1] || '', date: cardDate(a, id) || meta[id]?.date || 0, season };
     }
     const old = (await get('eps:' + series)) || { title: '', episodes: {} };
-    if (Object.entries(found).every(([id, t]) => old.episodes[id] === t)) return;
-    await set('eps:' + series, { title: document.querySelector('h1')?.textContent.trim() || old.title, episodes: { ...old.episodes, ...found } });
+    if (Object.entries(found).every(([id, t]) => old.episodes[id] === t && JSON.stringify(old.meta?.[id]) === JSON.stringify(meta[id]))) return;
+    await set('eps:' + series, { title: document.querySelector('h1')?.textContent.trim() || old.title, episodes: { ...old.episodes, ...found }, meta: { ...old.meta, ...meta } });
   }
   let harvesting = false;
   async function harvest() {
@@ -165,7 +196,7 @@
   const isFirst = () => ses.get('run')?.first === ep.id;
 
   function plan(e = ep, dur = video.duration, firstEp = isFirst()) {
-    const res = FC.resolve({ manual: e.manual, shared: sharedTimes(e.series || ep?.series, e.id), site: e.site, external: e.external, template: e.template, pattern: FC.findPattern(stats.get(e.series || ep?.series)), dur, cfg });
+    const res = FC.resolve({ manual: e.manual, shared: sharedTimes(e.series || ep?.series, e.id), site: e.site, external: e.external, externalFirst: !!e.choice, template: e.template, pattern: FC.findPattern(stats.get(e.series || ep?.series)), dur, cfg });
     return { res, head: FC.headSegments(res, cfg, firstEp), tail: FC.tailPlan(res, cfg, dur, !!nextTarget()) };
   }
 
@@ -363,6 +394,7 @@
       if (s && t >= s.start - 0.5 && t < s.end) ep.done.add(type);
       else if (s && t < s.start - 0.5) ep.done.delete(type);   // seeked before it: skip it again
     }
+    for (const x of res.extras) { const k = x.kind + '@' + Math.round(x.start); if (t >= x.start - 0.5 && t < x.end) ep.done.add(k); else if (t < x.start - 0.5) ep.done.delete(k); }
     if (tail.outAt !== null && t >= tail.outAt - 0.5) ep.done.add('out'); else ep.done.delete('out');
   }
 
@@ -619,7 +651,7 @@
 
   // ---------------- Edit window ----------------
   const LABEL = Object.fromEntries(FC.TYPES.map((t) => [t, T(t)]));
-  const SOURCE = { manual: T('srcManual'), shared: T('srcShared'), site: T('srcSite'), external: T('srcExternal'), template: T('srcTemplate'), pattern: T('srcPattern'), none: T('srcNone') };
+  const SOURCE = { manual: T('srcManual'), shared: T('srcShared'), site: T('srcSite'), aniskip: 'AniSkip', animeskip: 'Anime Skip', template: T('srcTemplate'), pattern: T('srcPattern'), none: T('srcNone') };
   const panel = layer('right:16px;top:16px;background:transparent;');
   const root = panel.attachShadow({ mode: 'open' });
   let panelOpen = false;
@@ -640,6 +672,9 @@
     button{background:#2d3138;color:#fff;border:0;border-radius:6px;padding:7px 9px;font:inherit;font-size:13px;cursor:pointer}
     button:hover{background:#3b414b}
     button:focus-visible,input:focus-visible{outline:2px solid #ff9a4d;outline-offset:1px}
+    .cmp{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.cmp button{font-size:12px;padding:4px 7px;font-variant-numeric:tabular-nums}
+    select{margin-left:auto;background:#0d0f12;color:#fff;border:1px solid #454b55;border-radius:6px;padding:6px;font:inherit}
+    .p{max-height:calc(100vh - 32px);overflow-y:auto}
     .del{margin-left:auto}
     footer{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px;border-top:1px solid #2d3138}
     .main{background:#ff9a4d;color:#1a1005;font-weight:600}.main:hover{background:#ffb074}
@@ -651,6 +686,7 @@
     const box = root.querySelector('.p');
     if (!video || !(video.duration > 0)) { box.innerHTML = `<p>${T('waiting')}</p>`; setTimeout(renderPanel, 500); return; }
     const { res } = plan();
+    askExternal(ep, deck, true);
     box.innerHTML = `<header><h2>${T('times', episodeName() || T('thisEpisode'))}</h2><button data-a="close">${T('close')}</button></header>
       <p>${T('nowHint')}</p>` +
       FC.TYPES.map((t) => {
@@ -659,9 +695,21 @@
         return `<div class="row" data-t="${t}"><div class="top"><b>${LABEL[t]}</b><span>${src}</span></div><div class="f">
           <input data-k="start" aria-label="${LABEL[t]}: ${T('start')}" placeholder="0:00" value="${seg ? FC.fmt(seg.start) : ''}"><button data-a="now" data-k="start">${T('now')}</button>
           <input data-k="end" aria-label="${LABEL[t]}: ${T('end')}" placeholder="0:00" value="${seg ? FC.fmt(seg.end) : ''}"><button data-a="now" data-k="end">${T('now')}</button>
-          <button class="del" data-a="off">${T('dontSkip')}</button></div></div>`;
+          <button class="del" data-a="off">${T('dontSkip')}</button></div>${compareRow(t)}</div>`;
       }).join('') +
+      (cfg.external && ep.series ? `<label class="row f">${T('chooseSource')}<select data-a="src"><option value="">${T('auto')}</option>${X.DBS.map((d) => `<option value="${d}"${choices.get(ep.series) === d ? ' selected' : ''}>${X.NAMES[d]}</option>`).join('')}</select></label>` : '') +
+      extrasRow() +
       `<footer><button class="main" data-a="series">${T('asTemplate')}</button><button data-a="auto">${T('backToAuto')}</button></footer>`;
+  }
+  // The same section in every source; a click takes that one over
+  function compareRow(t) {
+    const all = [['site', ep.site[t]], ...X.DBS.map((d) => [d, ep.by?.[d]?.[t]])].filter(([, s]) => s);
+    if (!all.some(([d]) => d !== 'site')) return '';
+    return `<div class="cmp">${all.map(([d, s]) => `<button data-a="use" data-d="${d}">${SOURCE[d]} ${FC.fmtRange(s)}</button>`).join('')}</div>`;
+  }
+  function extrasRow() {
+    const list = X.mergeExtras(ep.extras, X.order(choices.get(ep.series)));
+    return list.length ? `<div class="row"><b>${T('more')}</b><p style="margin:4px 0 0">${list.map((x) => `${T(x.kind)} ${FC.fmtRange(x)}${cfg[x.kind] ? '' : ' (' + T('off') + ')'}`).join('<br>')}</p></div>` : '';
   }
   // key = the field that was just changed; it takes precedence over the other one
   async function saveRow(row, key) {
@@ -693,13 +741,14 @@
     renderPanel();
   }
   const episodeName = () => ((deck.doc?.querySelector('h1.title')?.textContent || '').match(/^\s*(?:E|Folge\s*)(\d+(?:\.\d+)?)/) || []).slice(1).map((n) => T('episodeN', n))[0] || '';
-  root.addEventListener('input', (ev) => { const r = ev.target.closest('.row'); if (r) r.dataset.dirty = '1'; });
-  root.addEventListener('change', (ev) => { const r = ev.target.closest('.row'); if (r) saveRow(r, ev.target.dataset.k); });
+  root.addEventListener('input', (ev) => { const r = ev.target.closest('.row'); if (r?.dataset.t) r.dataset.dirty = '1'; });
+  root.addEventListener('change', (ev) => { const r = ev.target.closest('.row'); if (ev.target.dataset.a === 'src') { if (ep?.series) set('src:' + ep.series, ev.target.value || null); } else if (r?.dataset.t) saveRow(r, ev.target.dataset.k); });
   root.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b || !ep) return;
     const row = b.closest('.row'), a = b.dataset.a;
     if (a === 'close') closePanel();
     else if (a === 'now') { row.querySelector(`input[data-k="${b.dataset.k}"]`).value = FC.fmt(video.currentTime); saveRow(row, b.dataset.k); }
+    else if (a === 'use') { const t = row.dataset.t, d = b.dataset.d, s = d === 'site' ? ep.site[t] : ep.by[d][t]; delete row.dataset.dirty; saveManual({ [t]: { start: s.start, end: Math.min(s.end, video.duration), ...(d === 'site' ? {} : { from: d }) } }); }
     else if (a === 'off') saveManual({ [row.dataset.t]: null });
     else if (a === 'auto') { manuals.delete(ep.id); await api.storage.local.remove('ep:' + ep.id); renderPanel(); toast(T('autoActive')); }
     else if (a === 'series') {
@@ -778,8 +827,12 @@
   // ---------------- Start ----------------
   const applyCfg = () => document.documentElement.toggleAttribute('data-fc-max', !!(cfg.enabled && cfg.maxQuality));
   api.storage.onChanged.addListener((ch, area) => {
+    if (area === 'local' && ch.animeSkipId) hasClientId = !!ch.animeSkipId.newValue;
     if (area === 'local' && ch.cfg) { cfg = FC.config(ch.cfg.newValue); sharpen(deck); applyCfg(); renderPanel(); }
-    if (area === 'local') for (const [k, c] of Object.entries(ch)) if (k.startsWith('ep:')) { if (c.newValue) manuals.set(k.slice(3), c.newValue); else manuals.delete(k.slice(3)); }
+    if (area === 'local') for (const [k, c] of Object.entries(ch)) if (k.startsWith('src:')) {
+      choices.set(k.slice(4), c.newValue || null);
+      if (ep?.series === k.slice(4)) { dropStandby(); askExternal(ep, deck); renderPanel(); }
+    } else if (k.startsWith('ep:')) { if (c.newValue) manuals.set(k.slice(3), c.newValue); else manuals.delete(k.slice(3)); }
   });
   api.runtime.onMessage.addListener((m, _s, reply) => {
     if (m?.type === 'panel') reply({ ok: openPanel() });

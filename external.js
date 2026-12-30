@@ -1,5 +1,6 @@
 // Skip times from the two community databases AniSkip and Anime Skip.
-// Only asked when Crunchyroll and the shared times lack the opening or the ending. The answers are
+// Asked when the opening or the ending is unknown, when one of them was chosen for an anime, and for
+// the comparison in the edit windows. The answers are
 // queried live and cached in the browser; nothing from either database is stored in this repository.
 (function (root) {
   'use strict';
@@ -16,7 +17,7 @@
         const j = JSON.parse(s.textContent);
         if (j['@type'] !== 'TVEpisode' || !String(j['@id'] || j.url).includes(id)) continue;
         const title = j.partOfSeries?.name || doc.querySelector('.show-title-link')?.textContent || '';
-        return { id, title: title.trim(), date: Date.parse(j.datePublished) || 0, number: +j.episodeNumber || 0, slug: (String(j['@id'] || j.url).match(/\/watch\/[^/]+\/([^/?#]+)/) || [])[1] || '' };
+        return { id, title: title.trim(), date: Date.parse(j.datePublished) || 0, number: +j.episodeNumber || 0, season: +j.partOfSeason?.seasonNumber || 0, slug: (String(j['@id'] || j.url).match(/\/watch\/[^/]+\/([^/?#]+)/) || [])[1] || '' };
       } catch { /* not ours */ }
     }
     return null;
@@ -31,71 +32,91 @@
     let best = null;
     for (const m of fits) for (const n of m.airingSchedule?.nodes || []) {
       const d = Math.abs(n.airingAt * 1000 - info.date);
-      if (d <= 1.6 * DAY && (!best || d < best.d)) best = { d, mal: m.idMal, anilist: m.id, name: m.title.romaji, number: n.episode };
+      if (d <= 1.6 * DAY && (!best || d < best.d)) best = { d, mal: m.idMal, anilist: m.id, name: m.title.romaji, episodes: m.episodes, number: n.episode };
     }
     if (best) { delete best.d; return best; }
     // No schedule (older shows): the only TV series of that name whose run contains the date
     const day = (x) => (x?.year ? Date.UTC(x.year, (x.month || 1) - 1, x.day || 1) : 0);
     const run = fits.filter((m) => m.format === 'TV' && info.date >= day(m.startDate) - 2 * DAY && info.date <= (day(m.endDate) || Infinity) + 2 * DAY);
-    if (run.length !== 1 || !info.number || (run[0].episodes && info.number > run[0].episodes)) return null;
-    return { mal: run[0].idMal, anilist: run[0].id, name: run[0].title.romaji, number: info.number };
+    if (run.length !== 1 || !info.number || info.number % 1 || (run[0].episodes && info.number > run[0].episodes)) return null;
+    return { mal: run[0].idMal, anilist: run[0].id, name: run[0].title.romaji, episodes: run[0].episodes, number: info.number };
   }
 
-  async function findAnime(series, info) {
+  // Several episodes of a series ask at the same time: share the request, forget failures
+  const memo = new Map();
+  function once(key, make) {
+    if (!memo.has(key)) memo.set(key, make().catch((e) => { memo.delete(key); throw e; }));
+    return memo.get(key);
+  }
+
+  const findAnime = async (series, info) => pickAnime(await once('al:' + series, () => loadAnime(series, info.title)), info);
+  async function loadAnime(series, title) {
     const key = 'al:' + series;
     let hit = await get(key);
     if (!hit || Date.now() - hit.at > 7 * DAY) {
       const query = 'query($s:String){Page(perPage:12){media(search:$s,type:ANIME){id idMal format episodes startDate{year month day} endDate{year month day} title{romaji english} synonyms airingSchedule(perPage:50){nodes{episode airingAt}}}}}';
-      const r = await fetch('https://graphql.anilist.co', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, variables: { s: info.title } }) });
+      const r = await fetch('https://graphql.anilist.co', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, variables: { s: title } }) });
       if (!r.ok) throw new Error('AniList ' + r.status);
       hit = { at: Date.now(), media: (await r.json()).data.Page.media };
       await set(key, hit);
     }
-    return pickAnime(hit.media, info);
+    return hit.media;
   }
 
   // ---------------- The two databases ----------------
-  // "mixed" sections contain story under the song, so they are left out on purpose.
+  // Everything beyond the five main sections ends up in "extras" and is only skipped if switched on.
   const ANISKIP = { op: 'intro', ed: 'credits', recap: 'recap' };
+  const ANISKIP_MORE = { 'mixed-op': 'mixedIntro', 'mixed-ed': 'mixedCredits' };
   function fromAniSkip(json) {
-    const times = {};
+    const times = {}, extras = [];
     let length = 0;
     for (const r of json?.results || []) {
-      const t = ANISKIP[r.skipType];
+      const t = ANISKIP[r.skipType], more = ANISKIP_MORE[r.skipType];
+      if (more && r.interval?.endTime - r.interval?.startTime >= 5 && !extras.some((x) => x.kind === more)) { extras.push({ kind: more, start: r.interval.startTime, end: r.interval.endTime }); length = r.episodeLength || length; }
       if (!t || times[t] || !(r.interval?.endTime - r.interval?.startTime >= 5)) continue;
       times[t] = { start: r.interval.startTime, end: r.interval.endTime };
       length = r.episodeLength || length;
     }
-    return Object.keys(times).length ? { times, length } : null;
+    return Object.keys(times).length || extras.length ? { times, extras, length } : null;
   }
-  async function aniSkip(mal, number) {
-    const r = await fetch(`https://api.aniskip.com/v2/skip-times/${mal}/${number}?types[]=op&types[]=ed&types[]=recap&episodeLength=0`, { credentials: 'omit' });
+  // Sorted by votes on the server, entries voted down are left out; the first one is the best rated
+  const aniSkip = (mal, number) => once(`a:${mal}:${number}`, () => askAniSkip(mal, number));
+  async function askAniSkip(mal, number) {
+    const r = await fetch(`https://api.aniskip.com/v2/skip-times/${mal}/${number}?types[]=op&types[]=ed&types[]=recap&types[]=mixed-op&types[]=mixed-ed&episodeLength=0`, { credentials: 'omit' });
     if (r.status === 404) return null;
     if (!r.ok) throw new Error('AniSkip ' + r.status);
     return fromAniSkip(await r.json());
   }
 
   const ANIMESKIP = { Intro: 'intro', 'New Intro': 'intro', Credits: 'credits', 'New Credits': 'credits', Recap: 'recap', Preview: 'preview' };
+  const ANIMESKIP_MORE = { 'Mixed Intro': 'mixedIntro', 'Mixed Credits': 'mixedCredits', Branding: 'branding', 'Title Card': 'titleCard', Transition: 'transition', Filler: 'filler' };
   // Anime Skip stores points; a section lasts until the next point
   function fromAnimeSkip(ep) {
-    const list = [...(ep?.timestamps || [])].sort((a, b) => a.at - b.at), times = {};
+    const list = [...(ep?.timestamps || [])].sort((a, b) => a.at - b.at), times = {}, extras = [];
     list.forEach((s, i) => {
       const t = ANIMESKIP[s.type?.name], end = list[i + 1]?.at ?? ep.baseDuration ?? 99999;
-      if (t && !times[t] && end - s.at >= 5) times[t] = { start: s.at, end };
+      const more = ANIMESKIP_MORE[s.type?.name];
+      if (more && end - s.at >= 1.5) extras.push({ kind: more, start: s.at, end });
+      if (t && times[t] && Math.abs(times[t].end - s.at) < 0.1) times[t].end = end;      // "Credits" followed by "New Credits"
+      else if (t && !times[t] && end - s.at >= 5) times[t] = { start: s.at, end };
     });
-    return Object.keys(times).length ? { times, length: ep.baseDuration || 0 } : null;
+    return Object.keys(times).length || extras.length ? { times, extras, length: ep.baseDuration || 0 } : null;
   }
   function pickEpisode(episodes, info, anime) {
     const slug = (u) => (String(u).match(/crunchyroll\.com\/(?:[a-z-]+\/)?watch\/[^/]+\/([^/?#]+)/i) || [])[1];
     return episodes.find((e) => e.urls?.some((u) => u.url.includes('/' + info.id + '/')))
       || (info.slug && episodes.find((e) => e.urls?.some((u) => slug(u.url) === info.slug)))
-      || episodes.find((e) => +e.absoluteNumber === info.number || (+e.number === anime.number && (!e.season || +e.season === 1) && anime.number === info.number)) || null;
+      || episodes.find((e) => +e.absoluteNumber === info.number || (info.season && +e.season === info.season && +e.number === info.number) || (+e.number === anime.number && (!e.season || +e.season === 1) && anime.number === info.number)) || null;
   }
-  async function animeSkip(clientId, anime, info) {
+  const animeSkip = async (clientId, anime, info) =>
+    fromAnimeSkip(pickEpisode(await once('s:' + anime.anilist + clientId, () => loadShow(clientId, anime, info)), info, anime));
+  async function loadShow(clientId, anime, info) {
     const ask = async (query, variables) => {
       const r = await fetch('https://api.anime-skip.com/graphql', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', 'X-Client-ID': clientId }, body: JSON.stringify({ query, variables }) });
       if (!r.ok) throw new Error('Anime Skip ' + r.status);
-      return (await r.json()).data || {};
+      const j = await r.json();
+      if (j.errors?.length) throw new Error('Anime Skip: ' + j.errors[0].message);
+      return j.data || {};
     };
     const key = 'as:' + anime.anilist;
     let hit = await get(key);
@@ -107,7 +128,7 @@
       hit = { at: Date.now(), episodes: episodes.filter((e) => e.timestamps.length) };
       await set(key, hit);
     }
-    return fromAnimeSkip(pickEpisode(hit.episodes, info, anime));
+    return hit.episodes;
   }
 
   // ---------------- Does it fit this video? ----------------
@@ -117,68 +138,129 @@
     const diffs = ['intro', 'credits'].filter((t) => found.times[t] && site[t]).map((t) => site[t].start - found.times[t].start);
     if (diffs.length) {
       if (Math.max(...diffs) - Math.min(...diffs) > 3 || Math.abs(diffs[0]) > 120) return null;
-      return Math.abs(diffs[0]) < 0.5 ? 0 : diffs[0];
+      return Math.abs(diffs[0]) <= 2 ? 0 : diffs[0];      // Crunchyroll only knows whole seconds
     }
     if (proven || (found.length && Math.abs(found.length - dur) <= 3)) return 0;
     return null;
   }
 
-  // Both sources agree -> take AniSkip's exact interval; only one knows it -> take that; they disagree -> neither
-  function merge(a, b) {
+  const DBS = ['aniskip', 'animeskip'];
+  const NAMES = { aniskip: 'AniSkip', animeskip: 'Anime Skip' };
+
+  // The chosen database first, otherwise the one that knows more episodes of this anime.
+  // On a tie AniSkip, because its entries are rated by users.
+  function order(choice, cover) {
+    if (DBS.includes(choice)) return [choice, ...DBS.filter((d) => d !== choice)];
+    return (cover?.animeskip || 0) > (cover?.aniskip || 0) ? ['animeskip', 'aniskip'] : DBS;
+  }
+  // by = { aniskip: times, animeskip: times } -> { type: { start, end, db } }
+  function merge(by, ranking) {
     const out = {};
-    for (const t of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
-      const x = a?.[t], y = b?.[t];
-      if (x && y && Math.abs(x.start - y.start) > 6) continue;
-      out[t] = x || y;
-    }
+    for (const db of [...ranking].reverse()) for (const [t, s] of Object.entries(by?.[db] || {})) out[t] = { start: s.start, end: s.end, db };
     return out;
   }
+  // Each kind from the first database that has it
+  function mergeExtras(extras, ranking) {
+    const out = [];
+    for (const db of ranking) { const have = new Set(out.map((x) => x.kind)); for (const x of extras?.[db] || []) if (!have.has(x.kind)) out.push({ ...x, db }); }
+    return out.sort((a, b) => a.start - b.start);
+  }
+  const differ = (by) => Object.keys(by.aniskip || {}).some((t) => by.animeskip?.[t] && Math.abs(by.animeskip[t].start - by.aniskip[t].start) + Math.abs(by.animeskip[t].end - by.aniskip[t].end) > 2);
 
-  // Checks another episode of the series whose times Crunchyroll knows
-  async function prove(series, anime, info) {
+  // How many episodes of this anime does each database know? At most 26, spread over the run.
+  async function coverage(anime, info, clientId) {
+    const key = 'cov:' + anime.mal, hit = await get(key);
+    if (hit && hit.client === !!clientId && Date.now() - hit.at < 14 * DAY) return hit;
+    const total = Math.max(anime.episodes || 0, anime.number), step = Math.max(1, total / 26);
+    const list = [...new Set(Array.from({ length: Math.min(26, total) }, (_, i) => Math.floor(i * step) + 1))];
+    const cover = { at: Date.now(), client: !!clientId, aniskip: 0, animeskip: 0 };
+    await pool(list, async (n) => {
+      if (await aniSkip(anime.mal, n)) cover.aniskip++;
+      if (clientId && await animeSkip(clientId, { ...anime, number: n }, { ...info, id: '-', slug: '', number: info.number + n - anime.number })) cover.animeskip++;
+    });
+    await set(key, cover);
+    return cover;
+  }
+  // A few requests at a time; AniSkip allows 120 per minute
+  async function pool(list, work) {
+    const queue = [...list];
+    await Promise.all([1, 2, 3].map(async () => { while (queue.length) { await work(queue.shift()); await new Promise((r) => setTimeout(r, 250)); } }));
+  }
+
+  // Checks another episode of the anime whose times Crunchyroll knows
+  const prove = (series, anime, info) => once('p:' + anime.mal, () => runProof(series, anime, info));
+  async function runProof(series, anime, info) {
     const key = 'fit:' + anime.mal, known = await get(key);
     if (known !== undefined) return known;
-    const stats = (await get('stat:' + series)) || {}, names = ((await get('eps:' + series)) || {}).episodes || {};
+    const stats = (await get('stat:' + series)) || {}, list = (await get('eps:' + series)) || {};
     let ok = false, tried = 0;
     for (const [id, [start]] of Object.entries(stats)) {
-      const n = +(String(names[id]).match(/^E(\d+)\s*[-–]/i) || [])[1], number = anime.number + n - info.number;
-      if (!n || id === info.id || number < 1 || tried >= 3) continue;
+      const other = listInfo(list, id);
+      if (id === info.id || tried >= 3) continue;
+      const a = other.date ? await findAnime(series, { ...other, title: info.title }) : other.number ? { mal: anime.mal, number: anime.number + other.number - info.number } : null;
+      if (!a || a.mal !== anime.mal || a.number < 1) continue;
       tried++;
-      const f = await aniSkip(anime.mal, number);
+      const f = await aniSkip(a.mal, a.number);
       if (f?.times.intro) { ok = Math.abs(f.times.intro.start - start) <= 4; break; }
     }
     if (tried) await set(key, ok);
     return ok;
   }
 
+  // What the series page told us about an episode (see listEpisodes in content.js)
+  function listInfo(list, id) {
+    const m = list.meta?.[id] || {};
+    return { id, title: list.title || '', number: +(String(list.episodes?.[id]).match(/^(?:S\d+\s*)?E([\d.]+)/i) || [])[1] || 0, date: m.date || 0, season: +(String(list.episodes?.[id]).match(/^S(\d+)/i) || [])[1] || m.season || 0, slug: m.slug || '' };
+  }
+  // Broadcast order. The browser's storage does not keep the order of the entries.
+  function sortEpisodes(list) {
+    const e = Object.keys(list.episodes).map((id) => listInfo(list, id));
+    const by = e.every((x) => x.date) ? 'date' : e.every((x) => x.season) ? 'season' : null;
+    return e.sort((a, b) => (by && a[by] - b[by]) || a.number - b.number || (a.id < b.id ? -1 : 1)).map((x) => x.id);
+  }
+
+  const problems = {};          // database -> last error, for the comparison
   const running = new Map();
-  // site: times already known, info: see pageInfo
+  // site: times already known, info: see pageInfo, dur: 0 = unknown
+  // -> { by: { aniskip, animeskip }, anime }, only with times that fit this video
   function load(series, info, site, dur) {
-    if (!info || !info.title || !(dur > 0)) return Promise.resolve({});
+    if (!info?.title) return Promise.resolve({ by: {} });
     if (!running.has(info.id)) running.set(info.id, run(series, info, site, dur).finally(() => running.delete(info.id)));
     return running.get(info.id);
   }
   async function run(series, info, site, dur) {
     const key = 'ext:' + info.id, clientId = (await get('animeSkipId')) || '';
     const hit = await get(key);
-    if (hit && hit.client === !!clientId && Date.now() - hit.at < (Object.keys(hit.times).length ? 14 : 1) * DAY) return hit.times;
+    if (hit?.by && hit.client === !!clientId && !(hit.unsure && dur > 0) && Date.now() - hit.at < (Object.keys(hit.by).length ? 14 : 1) * DAY) return hit;
     try {
       const anime = await findAnime(series, info);
-      if (!anime) { await set(key, { at: Date.now(), client: !!clientId, times: {} }); return {}; }
+      const out = { at: Date.now(), client: !!clientId, by: {}, extras: {}, anime };
+      if (!anime) { await set(key, out); return out; }
       let failed = false;
-      const safe = (p) => p.catch((e) => { failed = true; console.debug('[Final Cut]', String(e.message || e)); return null; });
-      const [a, b] = await Promise.all([safe(aniSkip(anime.mal, anime.number)), clientId ? safe(animeSkip(clientId, anime, info)) : null]);
-      const usable = async (f) => {
-        if (!f) return null;
+      const safe = (p, db) => p.then((x) => { if (db) delete problems[db]; return x; }, (e) => { failed = true; if (db) problems[db] = String(e.message || e); console.debug('[Final Cut]', String(e.message || e)); return null; });
+      const found = { aniskip: safe(aniSkip(anime.mal, anime.number), 'aniskip'), animeskip: clientId ? safe(animeSkip(clientId, anime, info), 'animeskip') : null };
+      for (const db of DBS) {
+        const f = await found[db];
+        if (!f) continue;
         let shift = fit(f, site, dur, false);
         if (shift === null && !site.intro && !site.credits && await safe(prove(series, anime, info))) shift = fit(f, site, dur, true);
-        return shift === null ? null : Object.fromEntries(Object.entries(f.times).map(([t, s]) => [t, { start: Math.max(0, s.start + shift), end: s.end >= 99999 ? s.end : s.end + shift }]));
-      };
-      const times = merge(await usable(a), await usable(b));
-      if (!failed || Object.keys(times).length) await set(key, { at: Date.now(), client: !!clientId, times });
-      return times;
-    } catch (e) { console.debug('[Final Cut]', String(e.message || e)); return hit ? hit.times : {}; }
+        if (shift === null) { if (!(dur > 0)) out.unsure = true; continue; }
+        const move = (s) => ({ ...s, start: Math.max(0, s.start + shift), end: s.end >= 99999 ? s.end : s.end + shift });
+        out.by[db] = Object.fromEntries(Object.entries(f.times).map(([t, s]) => [t, move(s)]));
+        out.extras[db] = f.extras.map(move);
+      }
+      if (!failed) await set(key, out);
+      return out;
+    } catch (e) { console.debug('[Final Cut]', String(e.message || e)); return hit?.by ? hit : { by: {} }; }
+  }
+  // The times to use. The databases are only counted when both know the episode and disagree.
+  async function choose(found, info, choice) {
+    let cover = null;
+    if (!choice && found.anime && differ(found.by)) cover = await coverage(found.anime, info, (await get('animeSkipId')) || '').catch(() => null);
+    const ranking = order(choice, cover), out = merge(found.by, ranking);
+    out.extras = mergeExtras(found.extras, ranking);
+    return out;
   }
 
-  root.FCExternal = { load, pageInfo, pickAnime, fromAniSkip, fromAnimeSkip, pickEpisode, fit, merge };
+  root.FCExternal = { DBS, NAMES, problems, load, choose, order, merge, mergeExtras, pool, pageInfo, listInfo, sortEpisodes, pickAnime, fromAniSkip, fromAnimeSkip, pickEpisode, fit };
 })(globalThis);

@@ -302,9 +302,6 @@
   "openSeriesFirst": {
     "message": "Open a series or an episode on Crunchyroll first."
   },
-  "srcExternal": {
-    "message": "AniSkip / Anime Skip"
-  },
   "external": {
     "message": "Ask AniSkip and Anime Skip for missing times"
   },
@@ -313,5 +310,62 @@
   },
   "animeSkipHelp": {
     "message": "Create it for free in your account on anime-skip.com. Without it only AniSkip is used."
+  },
+  "chooseSource": {
+    "message": "Database for this anime"
+  },
+  "auto": {
+    "message": "Automatic"
+  },
+  "autoSource": {
+    "message": "Automatic: Crunchyroll, gaps from $1"
+  },
+  "coverage": {
+    "message": "$1 of $2 episodes"
+  },
+  "compare": {
+    "message": "Compare sources"
+  },
+  "takeOver": {
+    "message": "Use this time"
+  },
+  "comparing": {
+    "message": "Comparing: $1 of $2"
+  },
+  "sourceSaved": {
+    "message": "Saved for this anime: $1"
+  },
+  "sourceFailed": {
+    "message": "$1 did not answer."
+  },
+  "noClientId": {
+    "message": "Anime Skip needs a client ID (extension menu)."
+  },
+  "openSeriesAgain": {
+    "message": "Open the series page on Crunchyroll once more so that seasons are matched correctly."
+  },
+  "branding": {
+    "message": "Studio logo"
+  },
+  "titleCard": {
+    "message": "Title card"
+  },
+  "transition": {
+    "message": "Transition around ad breaks"
+  },
+  "filler": {
+    "message": "Filler scenes"
+  },
+  "mixedIntro": {
+    "message": "Opening with story underneath"
+  },
+  "mixedCredits": {
+    "message": "Ending with story underneath"
+  },
+  "more": {
+    "message": "More"
+  },
+  "moreHead": {
+    "message": "More sections (AniSkip and Anime Skip)"
   }
 }

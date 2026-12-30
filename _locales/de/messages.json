@@ -302,9 +302,6 @@
   "openSeriesFirst": {
     "message": "Öffne zuerst eine Serie oder Folge auf Crunchyroll."
   },
-  "srcExternal": {
-    "message": "AniSkip / Anime Skip"
-  },
   "external": {
     "message": "Fehlende Zeiten bei AniSkip und Anime Skip suchen"
   },
@@ -313,5 +310,62 @@
   },
   "animeSkipHelp": {
     "message": "Kostenlos im eigenen Konto auf anime-skip.com erstellen. Ohne sie wird nur AniSkip genutzt."
+  },
+  "chooseSource": {
+    "message": "Datenbank für diesen Anime"
+  },
+  "auto": {
+    "message": "Automatisch"
+  },
+  "autoSource": {
+    "message": "Automatisch: Crunchyroll, Lücken aus $1"
+  },
+  "coverage": {
+    "message": "$1 von $2 Folgen"
+  },
+  "compare": {
+    "message": "Quellen vergleichen"
+  },
+  "takeOver": {
+    "message": "Diese Zeit übernehmen"
+  },
+  "comparing": {
+    "message": "Vergleiche: $1 von $2"
+  },
+  "sourceSaved": {
+    "message": "Für diesen Anime gespeichert: $1"
+  },
+  "sourceFailed": {
+    "message": "$1 hat nicht geantwortet."
+  },
+  "noClientId": {
+    "message": "Anime Skip braucht eine Client-ID (Menü der Erweiterung)."
+  },
+  "openSeriesAgain": {
+    "message": "Öffne die Serienseite auf Crunchyroll noch einmal, damit die Staffeln richtig zugeordnet werden."
+  },
+  "branding": {
+    "message": "Studio-Logo"
+  },
+  "titleCard": {
+    "message": "Titelkarte"
+  },
+  "transition": {
+    "message": "Übergang an Werbepausen"
+  },
+  "filler": {
+    "message": "Filler-Szenen"
+  },
+  "mixedIntro": {
+    "message": "Vorspann mit Handlung"
+  },
+  "mixedCredits": {
+    "message": "Abspann mit Handlung"
+  },
+  "more": {
+    "message": "Weitere"
+  },
+  "moreHead": {
+    "message": "Weitere Abschnitte (AniSkip und Anime Skip)"
   }
 }

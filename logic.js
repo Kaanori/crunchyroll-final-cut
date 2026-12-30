@@ -3,6 +3,8 @@
   'use strict';
 
   const TYPES = ['recap', 'prolog', 'intro', 'credits', 'preview'];
+  const EXTRAS = ['branding', 'titleCard', 'transition', 'filler'];
+  const MIXED = { intro: 'mixedIntro', credits: 'mixedCredits' };
 
   const DEFAULTS = {
     enabled: true,
@@ -19,6 +21,12 @@
     preload: true,        // seamless: preload the next entry point in a second player
     community: true,      // use shared times from the GitHub repository
     external: true,       // ask AniSkip / Anime Skip when times are missing
+    branding: true,       // extra sections, only known to Anime Skip
+    titleCard: false,
+    transition: false,
+    filler: false,
+    mixedIntro: false,    // opening or ending with story underneath
+    mixedCredits: false,
     template: true,       // use the series template when Crunchyroll has no times
     fadeMs: 350,
     sceneMin: 40,         // anything after the ending from this length on is a scene, not a preview
@@ -76,7 +84,7 @@
     return best && best.n >= Math.max(4, all.length * 0.2) ? best : null;
   }
 
-  function resolve({ manual, shared, site, external, template, pattern, dur, cfg }) {
+  function resolve({ manual, shared, site, external, externalFirst, template, pattern, dur, cfg }) {
     const out = {};
     const intro = valid('intro', site && site.intro, dur);
     for (const type of TYPES) {
@@ -89,8 +97,12 @@
         source = 'shared';
       } else {
         seg = valid(type, site && site[type], dur);
+        const mixed = external && !external[type] && cfg[MIXED[type]] && external.extras?.find((x) => x.kind === MIXED[type]);
+        const found = external && (external[type] || mixed);
+        const ext = cfg.external && found ? valid(type, found, dur) : null;
         if (seg) source = 'site';
-        else if (cfg.external && external && (seg = valid(type, external[type], dur))) source = 'external';
+        if (ext && (!seg || externalFirst)) { seg = ext; source = found.db || 'external'; }
+        else if (seg) { /* Crunchyroll */ }
         else if (cfg.template && template && template[type]) {
           const t = template[type];
           if (type !== 'prolog' || t.introEnd == null || (intro && Math.abs(intro.end - t.introEnd) <= 1.5)) seg = valid(type, fromTemplate(t, dur), dur);
@@ -107,6 +119,9 @@
       }
       out[type] = { seg, source };
     }
+    // Studio logos, title cards and so on; there can be several of each. Nothing from the ending on.
+    const last = Math.min(dur - 5, out.credits.seg ? out.credits.seg.start - 1 : dur);
+    out.extras = ((cfg.external && external?.extras) || []).filter((x) => EXTRAS.includes(x.kind) && x.start >= 0 && x.end - x.start >= 1.5 && x.end <= last + 1.5);
     return out;
   }
 
@@ -116,6 +131,7 @@
     const list = ['recap', 'prolog', 'intro']
       .filter((t) => cfg[t] && res[t].seg && (!(isFirst && cfg.showFirst) || res[t].source === 'manual'))
       .map((t) => ({ type: t, ...res[t].seg }))
+      .concat(isFirst && cfg.showFirst ? [] : (res.extras || []).filter((x) => cfg[x.kind]).map((x) => ({ type: x.kind + '@' + Math.round(x.start), start: x.start, end: x.end })))
       .sort((a, b) => a.start - b.start);
     // Merge adjacent sections into one jump
     const merged = [];
@@ -185,5 +201,5 @@
   }
   const fmtRange = (s) => (s ? fmt(s.start) + '-' + (s.end >= 99999 ? '' : fmt(s.end)) : '');
 
-  root.FC = { parseRange, fmtRange, TYPES, DEFAULTS, config, valid, toTemplate, fromTemplate, resolve, headSegments, startPoint, tailPlan, findPattern, parseSite, fmt, parse };
+  root.FC = { parseRange, fmtRange, TYPES, EXTRAS, MIXED, DEFAULTS, config, valid, toTemplate, fromTemplate, resolve, headSegments, startPoint, tailPlan, findPattern, parseSite, fmt, parse };
 })(globalThis);
